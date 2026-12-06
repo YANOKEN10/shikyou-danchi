@@ -6,3 +6,9 @@ body.touch #objective{top:76px;bottom:auto;left:18px;right:18px;max-width:480px;
 html:lang(en) #objective::before{content:'CURRENT OBJECTIVE'}html:lang(es) #objective::before{content:'OBJETIVO ACTUAL'}
 html:is(:lang(en),:lang(es)) #bAct{font-size:12px}html:is(:lang(en),:lang(es)) #bCrouch{font-size:10px}
 @media(max-height:500px){#objective,body.touch #objective{top:69px;padding:6px 10px;font-size:12px;max-width:min(390px,calc(100vw - 36px))}#objective::before{font-size:10px}}
+
+html:lang(zh) #objective::before{content:'当前目标'}html:lang(zh-TW) #objective::before{content:'目前目標'}html:lang(ko) #objective::before{content:'현재 목표'}html:lang(pt) #objective::before{content:'OBJETIVO ATUAL'}html:lang(bn) #objective::before{content:'বর্তমান লক্ষ্য'}html[data-reading="ja-hira"] #objective::before{content:'いまのもくひょう'}
+html:lang(pt) #bAct,html:lang(bn) #bAct{font-size:12px}html:lang(pt) #bLight{font-size:10px}
+ruby{ruby-align:center}rt{font-size:.55em;letter-spacing:0;font-weight:normal}html[data-reading="ja-ruby"] .panel{line-height:2.1}html:lang(bn) body{letter-spacing:normal;line-height:1.7}.language-picker select{max-width:100%;font:inherit;color:inherit;background:#161918;border:1px solid #766b56;border-radius:3px;padding:6px}.language-picker{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+
+html:lang(ko) #bPause{font-size:10px;white-space:nowrap}html:not(:lang(ja)) #gTitle{font-size:clamp(25px,7vw,44px);letter-spacing:.035em;line-height:1.4;overflow-wrap:normal;word-break:normal}html:lang(bn) #gTitle,html:lang(bn) #gSub,html:lang(bn) .panel,html:lang(bn) button,html:lang(bn) input{font-family:system-ui,sans-serif;letter-spacing:normal}html:lang(ko) .panel{word-break:keep-all;overflow-wrap:break-word}

@@ -19,3 +19,7 @@
 @media(prefers-reduced-motion:reduce){#titleScreen{transition:none}.title-mist,.title-action{animation:none}}
 
 .title-info-link{position:absolute;z-index:3;bottom:max(52px,calc(env(safe-area-inset-bottom) + 30px));left:50%;transform:translateX(-50%);padding:9px 14px;color:#c1bbad;font:12px/1.5 var(--gothic);text-underline-offset:4px;white-space:nowrap}.title-info-link:focus-visible{outline:1px solid #d7c69c}@media(max-height:500px){.title-info-link{top:12px;bottom:auto;left:auto;right:12px;transform:none;font-size:11px}}
+
+#titleScreen:not([data-language="ja"]):not([data-language="ja-ruby"]):not([data-language="ja-hira"]) .title-wordmark{font-size:clamp(24px,6.6vw,88px);letter-spacing:.04em;white-space:normal;overflow-wrap:break-word;max-width:90vw}#titleScreen:not([data-language="ja"]):not([data-language="ja-ruby"]):not([data-language="ja-hira"]) .title-reading{display:none}html:lang(bn) .title-action{letter-spacing:normal}html:lang(bn) .title-wordmark{font-family:system-ui,sans-serif}
+
+#titleScreen{visibility:hidden}#titleScreen[data-language]{visibility:visible}

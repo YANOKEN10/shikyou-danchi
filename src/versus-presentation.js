@@ -1,8 +1,8 @@
 import * as T from '../lib/three.module.js';
 import {cc0Person} from './cc0-human.js';
 import {nameTag} from './textures.js';
-import {language} from './i18n.js';
-export const vsText=(ja,en,es)=>language==='en'?en:language==='es'?es:ja;
+import {language,tr} from './i18n.js';
+export const vsText=(ja,en,es)=>language==='en'?en:language==='es'?es:tr(ja);
 export function resident(name){
  const root=new T.Group(),body=cc0Person();root.add(body);
  const tag=new T.Sprite(new T.SpriteMaterial({map:nameTag(name),transparent:true,depthTest:true,depthWrite:false}));tag.position.y=1.94;tag.scale.set(.7,.18,1);root.add(tag);
