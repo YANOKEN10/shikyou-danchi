@@ -1,3 +1,4 @@
+import {group,word,trackGoal} from './home.js';
 import {recordRoom} from './exploration-journal.js';
 import { MirrorFigures } from './mirror-figures.js';
 // ============================================================
@@ -461,6 +462,8 @@ export class Game {
     if (this.versus && this.versus.on) {
       this.versus.update(dt);
       this._interact();
+      delete this.ui.el.objective.dataset.progress;
+      delete this.ui.el.objective.dataset.clue;
       this.ui.setObjective(this.versus.hint || "");
       this.ui.setBattery(p.battery, p.hasLight);
       this.ui.setStamina(p.stamina);
@@ -506,7 +509,7 @@ export class Game {
 
     this.ui.setBattery(p.battery, p.hasLight);
     this.ui.setStamina(p.stamina);
-    this.ui.setObjective(S.currentGoal(this.state).now);
+    trackGoal(this,dt);
     this.ui.tickSub(dt);
 
     // 帳面・ポーズ
@@ -1269,23 +1272,25 @@ export class Game {
         return b;
       };
 
+      body.prepend(goal);
       mk("つづける", "big", () => this.resume());
 
       // 鬼ごっこ中は、記録も物語も関係ない
       if (this.versus && this.versus.on) {
+        who.remove();stat.remove();goal.remove();
         mk("鬼ごっこをやめる", "danger", () => { if (this.onQuitVersus) this.onQuitVersus(); });
         mk("音のたしかめ", "ghost", () => this._soundPanel());
         return;
       }
 
-      mk("いま記録する", "ghost", async (b) => {
+      const saveButton=mk("いま記録する", "ghost", async (b) => {
         b.disabled = true; b.textContent = "記録しています…";
         await this.save();
         b.disabled = false; b.textContent = "いま記録する";
       });
       mk("こまったときは（やり方とヒント）", "ghost", () => this._hintPanel());
       mk("持ち物とメモ", "ghost", () => { this.ui.closePause(); this._openBook(); });
-      mk("音のたしかめ", "ghost", () => this._soundPanel());
+      const soundButton=mk("音のたしかめ", "ghost", () => this._soundPanel());
       mk("友達と遊ぶ（鬼ごっこ）", "ghost", () => { this.ui.closePause(); if (this.onWantVersus) this.onWantVersus(); });
 
       // 音・操作
@@ -1304,7 +1309,7 @@ export class Game {
         opt.appendChild(l);
       };
       chk("音を消す", this.snd.muted, (v) => this.snd.setMuted(v));
-      chk("上下の視点を反転", this.player.invertY, (v) => { this.player.invertY = v; });
+      chk("上下の視点を反転", this.player.invertY, (v) => { this.player.invertY = v; this.player.saveControls(); });
 
       const vol = document.createElement("label");
       vol.className = "rng";
@@ -1326,12 +1331,13 @@ export class Game {
         const k = Number(ri.value) / 100;
         this.player.sensPC = 0.0022 * k;
         this.player.sensTouch = 0.0042 * k;
+        this.player.saveControls();
       };
       sens.appendChild(ri);
       opt.appendChild(sens);
 
-      const hr = document.createElement("hr");
-      body.appendChild(hr);
+      group(body,word(7),opt,soundButton);
+      const accountStart=body.lastElementChild;
 
       if (this.cloud.signedIn) {
         mk("アカウントの設定", "ghost", () => this._accountPanel());
@@ -1373,6 +1379,8 @@ export class Game {
           b2.appendChild(no);
         });
       });
+      const actions=Array.from(body.children).slice(Array.from(body.children).indexOf(accountStart)+1);
+      group(body,word(8),who,saveButton,...actions);
     });
   }
 

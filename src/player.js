@@ -52,6 +52,7 @@ export class Player {
     this.sensPC = 0.0022;
     this.sensTouch = 0.0042;
     this.invertY = false;
+    try {const prefs=JSON.parse(localStorage.getItem("shikyou:controls"));if(prefs && prefs.speed>=.4 && prefs.speed<=2.6){this.sensPC*=prefs.speed;this.sensTouch*=prefs.speed;this.invertY=prefs.invert===true}} catch {}
 
     this._bindKeys();
   }
@@ -106,17 +107,22 @@ export class Player {
   }
 
   // スマホ。stickEl＝左下のつまみ、lookEl＝見まわす範囲
+  saveControls(){
+    try {localStorage.setItem("shikyou:controls",JSON.stringify({speed:this.sensPC/.0022,invert:this.invertY}))} catch {}
+  }
   bindTouch(stickEl, knobEl, lookEl) {
     this.touchMode = true;
     document.body.classList.add("touch");
 
     let stickId = null, cx = 0, cy = 0;
-    const R = 54;
+    let R = 36;
 
     const stickStart = (t) => {
       stickId = t.identifier;
       const r = stickEl.getBoundingClientRect();
-      cx = r.left + r.width / 2; cy = r.top + r.height / 2;
+      R=Math.max(24,(r.width-knobEl.offsetWidth)/2);
+      cx=t.clientX; cy=t.clientY;
+      stickEl.style.transform="translate("+(cx-r.left-r.width/2)+"px,"+(cy-r.top-r.height/2)+"px)";
       stickMove(t);
     };
     const stickMove = (t) => {
@@ -124,11 +130,14 @@ export class Player {
       const d = Math.hypot(dx, dy);
       if (d > R) { dx = (dx / d) * R; dy = (dy / d) * R; }
       knobEl.style.transform = "translate(" + dx + "px," + dy + "px)";
-      this.stick.x = dx / R;
-      this.stick.y = dy / R;
+      const strength=Math.max(0,Math.min(1,(d-5)/(R-5)));
+      const scale=strength/Math.max(1,Math.min(d,R));
+      this.stick.x=dx*scale;
+      this.stick.y=dy*scale;
     };
     const stickEnd = () => {
       stickId = null;
+      stickEl.style.transform="";
       this.stick.x = this.stick.y = 0;
       knobEl.style.transform = "translate(0,0)";
     };
@@ -175,7 +184,7 @@ export class Player {
         if (t.identifier === stickId) stickEnd();
         else if (t.identifier === lookId) {
           // ほとんど動かさずに離したら「調べる」
-          if (moved < 12) this.wantInteract = true;
+          if (e.type==="touchend" && !this.frozen && moved < 12) this.wantInteract = true;
           lookId = null;
         }
       }
@@ -187,6 +196,9 @@ export class Player {
     surface.addEventListener("touchmove", onMove, { passive: false });
     surface.addEventListener("touchend", onEnd);
     surface.addEventListener("touchcancel", onEnd);
+    const release=()=>{stickEnd();lookId=null;this.btnRun=false;document.getElementById("bRun")?.classList.remove("on")};
+    window.addEventListener("blur",release);
+    window.addEventListener("resize",release);
   }
 
   // 画面上のボタン（押している間だけ効くものと、押した瞬間のもの）
@@ -295,7 +307,7 @@ export class Player {
 
     const target = new THREE.Vector3(wx * speed, 0, wz * speed);
     // 少しだけ滑らせる（急に止まらない）
-    this.vel.lerp(target, 1 - Math.pow(0.0008, dt));
+    this.vel.lerp(target, 1 - Math.pow(mag > 0 ? 0.0008 : 0.0000001, dt));
 
     this.pos.x += this.vel.x * dt;
     this.pos.z += this.vel.z * dt;

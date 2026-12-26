@@ -503,6 +503,7 @@
 </style>
 
 <link rel="stylesheet" href="src/control-labels.css">
+<link rel="stylesheet" href="src/home.css">
 </head>
 <body>
 <canvas id="screen"></canvas>
@@ -640,9 +641,9 @@
     <button class="big" id="cont">「<span id="contName"></span>」で続ける</button>
 
     <div class="tabs">
-      <div class="tab on" data-mode="login">ログイン</div>
-      <div class="tab" data-mode="signup">はじめて</div>
-      <div class="tab" data-mode="guest">この端末だけ</div>
+      <button type="button" class="tab on" data-mode="login">ログイン</button>
+      <button type="button" class="tab" data-mode="signup">はじめて</button>
+      <button type="button" class="tab" data-mode="guest">この端末だけ</button>
     </div>
 
     <form id="form" autocomplete="on">

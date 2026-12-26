@@ -88,7 +88,7 @@ export class Cloud {
     if (this.token && this.user) ls(() => localStorage.setItem(PROFILE, JSON.stringify({ token:this.token, user:this.user })));
   }
 
-  async restore() {
+  async restore(onProgress) {
     if (!this.token) return false;
     const token = this.token;
     const r = await this.call("/api/save");
@@ -102,6 +102,7 @@ export class Cloud {
     this.rev = (r.data.user && r.data.user.rev) | 0;
     this.mode = "cloud";
     this.cacheProfile();
+    onProgress?.(r.data.payload);
     return true;
   }
 

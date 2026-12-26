@@ -100,10 +100,12 @@ export class UI {
 
   // いま、すること
   setObjective(text) {
+    if(this.previousGoal===text)return;
+    this.previousGoal=text;
     text = tr(text);
     const el = this.el.objective;
     if (!el) return;
-    if (el.textContent !== (text || "")) el.textContent = text || "";
+    if (this.lastObjective !== text) { this.lastObjective=text; el.textContent=text||""; }
     el.classList.toggle("show", Boolean(text));
   }
 
@@ -233,7 +235,9 @@ export class UI {
       const got = (state.memos || []).indexOf(id) >= 0;
       const row = document.createElement("button");
       row.className = "memorow" + (got ? "" : " locked");
-      row.textContent = got ? MEMOS[id].title : "？？？";
+      const floor = "一二三四五".indexOf(MEMOS[id].where[0])+1;
+      row.textContent = floor+"F   ·   "+(got ? tr(MEMOS[id].title) : "？？？");
+      row.disabled = !got;
       if (got) row.onclick = () => { this.snd.ui(); this.showMemo(id); };
       list.appendChild(row);
     });

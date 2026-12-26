@@ -1,3 +1,4 @@
+import {home} from './home.js';
 import './control-labels.js';
 import {vsText} from './versus-presentation.js';
 import { showTitleScreen } from './title-screen.js';
@@ -54,6 +55,7 @@ function showFields() {
     guest: [],
   }[mode];
   document.querySelectorAll("#fields [data-f]").forEach((el) => {
+    el.querySelector("input").disabled = !show.includes(el.dataset.f);
     el.style.display = show.indexOf(el.dataset.f) >= 0 ? "" : "none";
   });
   $("guestNote").style.display = mode === "guest" ? "" : "none";
@@ -191,6 +193,7 @@ function ensureGame() {
   game.onWantLogin = () => {
     snd.setMenuMusic(true);
     fromPause = true;
+    gate.classList.add("account");
     game.paused = true;
     mode = "login";
     document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("on", t.dataset.mode === "login"));
@@ -398,8 +401,8 @@ $("lobbyClose").onclick = async () => {
   await net.leave();
   closeLobby();
   // ロビーをやめた時だけ、元の初期画面へ戻す。
-  $("gate").classList.add("show");
-  if (game && game.running) game.resume();
+  if (game && game.running) { snd.setMenuMusic(false); game.resume(); }
+  else $("gate").classList.add("show");
 };
 
 $("codeIn").addEventListener("input", () => {
@@ -416,22 +419,16 @@ $("codeIn").addEventListener("input", () => {
   $("gSub").textContent = SUB;
 
   // 券が生きていれば、そのまま入る
+  const refresh = home(cloud,()=>{if(!fromPause)return false;fromPause=false;gate.classList.remove("show");snd.setMenuMusic(false);game.resume();return true});
+  $("skip").disabled=Boolean(cloud.token);
   showOnboarding();
-  const ok = await cloud.restore();
+  let remoteProgress;
+  const ok = await cloud.restore(save=>{remoteProgress=save});
+  $("skip").disabled=false;
+  refresh(remoteProgress);
   if (ok) {
     updateWho();
-    setMsg(cloud.display + " さん、おかえりなさい。", "ok");
-    const cont = $("cont");
-    cont.style.display = "block";
-    $("contName").textContent = cloud.display;
-    cont.onclick = async () => { snd.unlock(); snd.ui(); cloud.guestOnly = false; await afterAuth(); };
-    // A remembered device opens as signed in, without asking for credentials again.
-    const loginParts=[document.querySelector('#gate .tabs'), $('fields'), $('go'), $('skip')];
-    loginParts.forEach(el=>el.style.display='none');
-    const change=document.createElement('button');change.type='button';change.className='ghost';change.id='switchAccount';
-    change.textContent=({en:'Use another account',es:'Usar otra cuenta'})[document.documentElement.lang] || '別のアカウントで入る';
-    cont.after(change);
-    change.onclick=()=>{loginParts.forEach(el=>el.style.display='');change.remove();showFields();};
+    $("cont").onclick=async()=>{snd.unlock();snd.ui();cloud.guestOnly=false;await afterAuth()};
   }
 
   // 画面の向き・拡大の抑制
