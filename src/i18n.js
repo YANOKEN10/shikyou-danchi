@@ -54,6 +54,7 @@ export function tr(value) {
     if(!/[\u3040-\u30ff\u3400-\u9fff]/.test(value))return value;
     missingTranslations.add(value);return value;
   }
+  if ((language==='es'||language==='en') && Object.hasOwn(dictionary,value.trim()) && !Object.hasOwn(EN,value.trim()))return dictionary[value.trim()];
   if (language === 'es') return trSpanish(value, missingTranslations);
   if (language !== 'en' || typeof value !== 'string') return value;
   if (Object.hasOwn(EN, value)) return EN[value];

@@ -19,3 +19,5 @@
 #objective[data-clue]:after{content:attr(data-clue);display:block;color:#c9c2b4;font-size:12px;line-height:1.55;margin-top:4px}
 @media(prefers-reduced-motion:no-preference){#objective.goalChange{animation:goalmark 1.4s ease-out}@keyframes goalmark{from{border-color:#fff3ce;box-shadow:0 0 18px #c5a46255}}}
 @media(max-height:500px){#gate .panel{padding:12px 20px}#gate .language-picker{margin-bottom:0}#gate #gTitle{font-size:24px}#gate #gSub{margin:0 0 8px}#gate button.modeTile{padding:8px 32px 8px 14px;margin-bottom:6px}.modeTile strong{font-size:17px}.modeTile small{margin-top:0}}
+
+#gate.account .nightArchive{display:none}.nightArchive{margin-top:10px;border-top:1px solid #8e795a70;color:#d5c29a}.nightArchive summary{cursor:pointer;padding:13px 4px;line-height:1.6}.nightArchive details{border-left:2px solid #905347;padding-left:12px}.nightArchive p{font-size:14px;line-height:1.85;color:#cec7b7;overflow-wrap:anywhere}.nightArchive details p{font-family:var(--mincho)}

@@ -1,3 +1,4 @@
+import {annex,hauntFloor,investigate,newNight,outcome} from './another-night.js';
 import {group,word,trackGoal} from './home.js';
 import {recordRoom} from './exploration-journal.js';
 import { MirrorFigures } from './mirror-figures.js';
@@ -171,7 +172,10 @@ export class Game {
   /* ---------------- 進行 ---------------- */
 
   async start(payload) {
-    this.state = this._merge(payload);
+    const previous=this._merge(payload);
+    this.state=previous.flags.cleared?this._fresh():previous;
+    if(previous.flags.cleared)newNight(this.state,previous);
+    else if(!Number.isInteger(this.state.flags.night))newNight(this.state);
     this.player.restore(this.state.light);
     this.player.hasLight = Boolean(this.state.items.light);
     this.player.spare = this.state.spare | 0;
@@ -275,6 +279,8 @@ export class Game {
       canExit: Boolean(this.state.flags.hasNotebook),
     });
     this.def = def;
+    this.wave=null;
+    if(n===2&&!this.state.flags.hasNotebook)annex(this);
 
     // 開けたままにしていた扉を戻す
     this.usedInter = new Set(this.state.flags.used || []);
@@ -552,6 +558,7 @@ export class Game {
   }
 
   _roomOpened(d) {
+    if(d.echo){d.echo=false;this.snd.passBy();this.ui.sayNow("戸を開けた途端、足音が背後に移った。");}
     const room = d.room || {};
     const key = "note" + d.no + "_" + d.dx.toFixed(1);
     if (!this.usedInter.has(key)) {
@@ -767,6 +774,7 @@ export class Game {
   /* ---------------- 出来事 ---------------- */
 
   _events(dt) {
+    hauntFloor(this,dt);
     const def = this.def;
     (def.events || []).forEach((e, i) => {
       if (this.eventsDone.has(i)) return;
@@ -887,6 +895,7 @@ export class Game {
       else this.ui.sayNow(this.versus.keys.filter(k=>k.by).length>=3?'外へ出る':'鍵を三本あつめて、階段室から出る。走れば聞かれる。');
       return;
     }
+    if(["seam","letter","rewind"].includes(it.kind)){investigate(this,it);return;}
     if (it.kind === "door") {
       const d = it.door;
       if (!d.canEnter) {
@@ -972,6 +981,7 @@ export class Game {
       if (it.id === "m5") this.state.flags.loopBroken = true;
       recordRoom(this,"memo",it.id);
       this.ui.showMemo(it.id);
+      if(it.id==="m2"&&!this.state.flags.annex)this.ui.sayNow("封筒の折り目に、二階の廊下の突き当たりを示す矢印がある。",7);
       // 読んでいる最中にだけ鉛筆音を重ね、文章を書いた存在がまだ近くにいる印象を残す。
       if (this.state.floor >= 2 && Math.random() < 0.34) {
         setTimeout(() => this.snd.sample("pencil-writing", { vol: 0.24, pan: Math.random() < 0.5 ? -0.65 : 0.65, wet: 0.35 }), 650);
@@ -1149,7 +1159,7 @@ export class Game {
     this.running = false;
     this.state.flags.cleared = true;
 
-    const end = S.endingFor(this.state.memos.length);
+    const end = outcome(this.state);
     if (this.state.endings.indexOf(end.id) < 0) this.state.endings.push(end.id);
     await this.save(true);
     await this._showEnding(end);
@@ -1362,7 +1372,9 @@ export class Game {
           const yes = document.createElement("button");
           yes.className = "danger"; yes.textContent = "消してやり直す";
           yes.onclick = async () => {
+            const previous=this.state;
             this.state = this._fresh();
+            newNight(this.state,previous);this.goalKey=null;this._pendingChase=false;
             this.player.hasLight = false; this.player.lightOn = false;
             this.player.battery = 1; this.player.spare = 0;
             await this.cloud.save(this.payload(), true);

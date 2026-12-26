@@ -175,7 +175,8 @@ export class UI {
     this.el.readerTitle.textContent = m.title;
     this.el.readerWhere.textContent = m.where;
     this.el.readerBody.innerHTML = "";
-    m.body.forEach((line) => {
+    const lines=id==="m2"?[...m.body,"","封筒の折り目に、二階の廊下の突き当たりを示す矢印がある。"]:m.body;
+    lines.forEach((line) => {
       const p = document.createElement("p");
       p.textContent = tr(line);
       if (!line) p.className = "gap";
@@ -324,7 +325,8 @@ export class UI {
 
     const again = document.createElement("button");
     again.className = "big";
-    again.textContent = "もう一度";
+    if(!ending.bad){const note=document.createElement("p");note.textContent=tr("結末を記録しました。ホームで結末の記録を開けます。");st.append(note);}
+    again.textContent = ending.bad?"もう一度":tr("ホームへ戻る");
     again.onclick = () => { this.snd.ui(); onAgain(); };
     b.appendChild(again);
   }

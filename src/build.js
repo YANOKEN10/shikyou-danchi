@@ -1434,7 +1434,7 @@ export function buildFloor(scene, floorDef, opt) {
   const endW = plane(D.CORR_Z1, D.CEIL, mats.wall);
   endW.rotation.y = -Math.PI / 2;
   put(g, endW, LEN, D.CEIL / 2, D.CORR_Z1 / 2);
-  col.add(LEN, -0.2, LEN + 0.2, D.CORR_Z1 + 0.2, "wall");
+  const endBlock=col.add(LEN, -0.2, LEN + 0.2, D.CORR_Z1 + 0.2, "wall");
 
   /* --- 手すり側（腰壁＋鉄の手すり＋外の夜） --- */
   const par = box(LEN, D.PARAPET, 0.16, mats.wall);
@@ -1569,7 +1569,7 @@ export function buildFloor(scene, floorDef, opt) {
   /* --- 空気（霧と弱い環境光） --- */
   return {
     group: g, col, inter, lights, doors, mats, stair, fx,
-    len: LEN, lap, lapDef,
+    len: LEN, lap, lapDef, endWall:endW, endBlock,
     spawn: stair.spawn.clone(),
   };
 }

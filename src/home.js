@@ -1,3 +1,4 @@
+import {archive} from './another-night.js';
 import {language,tr} from './i18n.js';
 import {MEMO_ORDER,currentGoal} from './story.js';
 const labels={
@@ -28,6 +29,8 @@ export function home(cloud,backToPlay){
   const primary=signed?cont:skip;
   primary.className='big';
   tile(primary,valid?word(2):word(0),valid?save.floor+'F  ·  '+word(9)+' '+(save.memos?.length||0)+' / '+MEMO_ORDER.length+'   —   '+tr(currentGoal(save).now):word(1));
+  if(save?.flags?.cleared)tile(primary,tr("次の夜を始める"),tr("結末の記録を引き継ぎ、一階から探索する"));
+  archive(gate.querySelector(".panel"),save);
   if(signed){const name=document.createElement('span');name.dataset.userContent='';name.textContent=cloud.display;primary.append(name)}
   cont.style.display=signed?'block':'none';skip.style.display=signed?'none':'block';
   account.textContent=word(signed?11:5);
