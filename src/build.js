@@ -278,12 +278,17 @@ function buildUnit(g, col, inter, unit, dx, mats, room, fx) {
   commonRoom(C);
   styleWalls(C);
   commonWetArea(C);
+  if(unit.item==='spareLight'){
+    cabinet(C,.76,.75,.38,x1-.34,z0-1.38).rotation.y=-Math.PI/2;
+    C.blk(x1-.56,z0-1.76,x1-.12,z0-1);
+    C.itemAt=[x1-.34,z0-1.38];
+  }
   // Repeated atlas props removed: they read as distorted spirals.
   (FURNISH[room.kind] || FURNISH.kitchen)(C);
 
   /* --- 部屋の中のもの（拾う・読む） --- */
   if (unit.item) {
-    const at = unit.item==="key3" ? [x1-.075,z0-1.93] : C.itemAt || [x0 + 1.0, z0 - 0.9];
+    const at = unit.item==="key3" ? [x1-.075,z0-1.49] : C.itemAt || [x0 + 1.0, z0 - 0.9];
     const prop = buildItemProp(C, unit.item, at[0], at[1]);
     inter.push({
       x: at[0], y: prop.userData.interactY || 0.8, z: at[1], r: 1.35,
@@ -434,6 +439,12 @@ function commonWetArea(C) {
 
   // Continuous ceramic shell curves over the rim and down inside the bowl.
   const toilet=new THREE.Group();toilet.name='toilet';toilet.position.set(left+.58,.065,z0-.88);toilet.rotation.y=-Math.PI/2;C.g.add(toilet);
+  // Connect the tank to the back wall and fit a roll on the side partition.
+  C.pb(.31,.038,.038,mats.kitchenSteel,x0+.16,.236,z0-.88);
+  C.pb(.19,.028,.10,mats.kitchenSteel,left+1.04,.78,front-.10);
+  const roll=new THREE.Mesh(new THREE.CylinderGeometry(.058,.058,.134,20),mats.porcelain);
+  roll.rotation.z=Math.PI/2;roll.position.set(left+1.04,.713,front-.112);C.g.add(roll);
+  C.pb(.13,.128,.006,mats.porcelain,left+1.04,.655,front-.17);
   const shellProfile=[[.15,0],[.18,.025],[.165,.16],[.20,.255],[.245,.32],[.248,.36],[.225,.377],
     [.198,.36],[.175,.32],[.13,.22],[.07,.16],[0,.15]].map(([r,y])=>new THREE.Vector2(r,y));
   const bowl=new THREE.Mesh(new THREE.LatheGeometry(shellProfile,64),mats.porcelain);bowl.scale.z=1.35;bowl.name='bowl';toilet.add(bowl);
@@ -466,19 +477,23 @@ function commonWetArea(C) {
   // 右壁を共通の台所にし、部屋の種類にかかわらず流しと冷蔵庫を持たせる。
   // 冷蔵庫と流しの背面だけを古いタイルにし、居室の壁紙へ水汚れが唐突に続かないよう区切る。
   C.wall(3.35, 1.82, mats.kitchenWall, x1 - 0.025, 1.03, z0 - 1.82, -Math.PI / 2);
-  cabinet(C,1.55,.79,.5,x1-.96,z0-1.08).rotation.y=Math.PI;
-  C.pb(1.58,.045,.53,mats.kitchenSteel,x1-.96,.817,z0-1.08);
-  const faucet=new THREE.Mesh(new THREE.TorusGeometry(.075,.013,8,20,Math.PI),mats.kitchenSteel);
-  faucet.position.set(x1-.98,1.0,z0-1.25);C.g.add(faucet);
-  C.pb(.026,.15,.026,mats.kitchenSteel,x1-1.055,.925,z0-1.25);
-  C.blk(x1 - 1.78, z0 - 1.37, x1 - 0.1, z0 - 0.79);
-  const sink = new THREE.Mesh(new THREE.LatheGeometry([[0,0],[.11,0],[.16,.015],[.195,.052],[.21,.056],[.215,.048]].map(([r,y])=>new THREE.Vector2(r,y)),40),mats.kitchenSteel);
-  sink.scale.x=1.35;sink.position.set(x1-.98,.842,z0-1.08);C.g.add(sink);
-  // 吊り戸棚は部屋別に置くとトイレへ重なるため、共通の流しの真上だけに固定する。
-  const upper = cabinet(C,1.45,.55,.3,x1-.96,z0-.91,1.455);
-  upper.userData.kind = "kitchenUpper";
-  upper.rotation.y=Math.PI;
-  buildFridge(C, x1 - [0.52, 0.9, 0.55][C.layout], z0 - [2.75, 3.0, 3.35][C.layout]);
+  const sinkX=x1-.96, sinkZ=z0-.29;
+  cabinet(C,1.55,.79,.54,sinkX,sinkZ).rotation.y=Math.PI;
+  C.pb(1.59,.045,.58,mats.kitchenSteel,sinkX,.824,sinkZ);
+  C.wall(1.59,.70,mats.kitchenWall,sinkX,1.18,z0-.024,Math.PI);
+  C.blk(x1-1.78,z0-.63,x1-.1,z0);
+  const faucet=new THREE.Mesh(new THREE.TorusGeometry(.086,.013,8,20,Math.PI),mats.kitchenSteel);
+  faucet.rotation.y=Math.PI/2;faucet.position.set(sinkX,1.03,z0-.20);C.g.add(faucet);
+  C.pb(.026,.19,.026,mats.kitchenSteel,sinkX,.94,z0-.114);
+  C.pb(.03,.064,.03,mats.kitchenSteel,sinkX,1,z0-.286);
+  C.pb(.56,.015,.385,mats.darksteel,sinkX,.85,sinkZ-.04);
+  for(const side of [-1,1]){
+    C.pb(.58,.02,.022,mats.kitchenSteel,sinkX,.86,sinkZ-.04+side*.2);
+    C.pb(.022,.02,.40,mats.kitchenSteel,sinkX+side*.28,.86,sinkZ-.04);
+  }
+  const upper=cabinet(C,1.48,.55,.3,sinkX,z0-.158,1.50);
+  upper.userData.kind="kitchenUpper";upper.rotation.y=Math.PI;
+  buildFridge(C, x1 - [.54,.64,.55][C.layout], z0 - [3.08,3.35,3.6][C.layout]);
 }
 
 function addWetMirror(C, px, py, pz, ry, w, h, label) {
@@ -504,6 +519,7 @@ function buildFridge(C, px, pz) {
   C.pb(t, h, d, mats.appliance, px + w / 2 - t / 2, h / 2, pz);
   C.blk(px - w / 2 - 0.02, pz - d / 2 - 0.02, px + w / 2 + 0.02, pz + d / 2 + 0.02);
 
+  C.pb(w-.10,h-.10,.035,mats.appliance,px,h/2,pz-d/2+.02);
   const inside = new THREE.Group();
   // 食品入りの生成画像を奥板へ貼り、棚板も重ねて写真だけに見えない実奥行きを作る。
   const cavity = plane(w - 0.12, h - 0.14, mats.fridgeInterior);
@@ -525,6 +541,9 @@ function buildFridge(C, px, pz) {
   pivot.add(doorInner);
   const handle = box(0.035, 0.55, 0.04, mats.darksteel);
   handle.position.set(-w + 0.09, 0.93, 0.045); pivot.add(handle); C.g.add(pivot);
+  const trim=box(w-.015,.019,.012,mats.darksteel);trim.position.set(-w/2,1.22,.032);pivot.add(trim);
+  const badge=box(.135,.042,.009,mats.kitchenSteel);badge.position.set(-.14,1.48,.034);pivot.add(badge);
+  const vent=box(w-.045,.07,.02,mats.darksteel);vent.position.set(-w/2,.07,.031);pivot.add(vent);
   pivot.userData.kind = "fridgeDoor";
   C.inter.push({ x: px, y: 1.0, z: pz + 0.7, r: 1.2, kind: "detail", label: "冷蔵庫を開ける",
     say: "電気は止まっているのに、中が冷えている。", scare: "fridge", repeat: true,
@@ -546,7 +565,8 @@ function buildItemProp(C, id, px, pz) {
       rib.position.z = -0.07 + i * 0.055; g.add(rib);
     }
     const sw = box(0.055, 0.035, 0.075, C.mats.switchMat); sw.position.set(0, 0.085, -0.02); g.add(sw);
-    g.position.set(px, 0.86, pz); g.rotation.y = -0.22; g.userData.interactY = 0.86;
+    g.scale.setScalar(.55);
+    g.position.set(px,.828,pz);g.rotation.y=-.12;g.userData.interactY=.828;
   } else if (id.indexOf("key") === 0) {
     // Hang the key by its ring above the shoe cabinet. The hook stays on the wall.
     const hook=box(.10,.012,.012,C.mats.darksteel);
@@ -565,8 +585,11 @@ function buildItemProp(C, id, px, pz) {
     tag.position.set(-.029,-.012,-.008);tag.rotation.z=-.33;g.add(tag);
     g.position.set(px,1.34,pz);g.rotation.y=-Math.PI/2;g.userData.interactY=1.34;
   } else {
-    const cell = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.18, 10), C.mats.darksteel);
-    cell.rotation.z = Math.PI / 2; g.add(cell); g.position.set(px, 0.78, pz); g.userData.interactY = 0.78;
+    const cell = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.092, 16), C.mats.darksteel);
+    cell.rotation.z = Math.PI / 2; g.add(cell);
+    const cap=new THREE.Mesh(new THREE.CylinderGeometry(.021,.021,.02,16),C.mats.key);
+    cap.rotation.z=Math.PI/2;cap.position.x=.038;g.add(cap);
+    g.position.set(px,.769,pz);g.userData.interactY=.769;
   }
   C.g.add(g);
   return g;
@@ -576,10 +599,10 @@ function buildItemProp(C, id, px, pz) {
 export function addEmergencyBattery(floor, room) {
   const x = room.dx + 0.42, z = -1.05;
   const prop = buildItemProp({ g: floor.group, mats: floor.mats }, "battery", x, z);
-  prop.position.y = 0.034;
-  prop.scale.setScalar(.72);
+  prop.position.y = 0.024;
+  prop.scale.setScalar(1);
   floor.inter.push({ kind: "item", id: "battery", emergency: true, roomNo: room.no,
-    x, y: 0.08, z, r: 1.35, label: "交換用の電池を取る", prop });
+    x, y: 0.024, z, r: 1.35, label: "交換用の電池を取る", prop });
 }
 // 空き家・物置の物語は保ち、生活する部屋には用途に合う家具を足す。
 function furnishHome(C) {
@@ -635,6 +658,7 @@ function furnishHome(C) {
 }
 function buildDresser(C,w,h,d,x,z) {
   const g=new THREE.Group();g.position.set(x,0,z);g.userData.furniture='dresser';g.userData.roomNo=C.unit.no;C.g.add(g);
+  h=Math.min(h,C.H-.085);
   const wood=wornWood();
   const side=new THREE.MeshStandardMaterial({map:wood,roughness:.86,color:0xe0cebb});
   const body=box(w,h-.05,d,side);body.position.y=h/2;g.add(body);
@@ -708,7 +732,8 @@ function buildMemoProp(C, id, px, pz) {
     const pages = box(0.29, 0.045, 0.39, C.mats.letterPaper); pages.position.x = 0.012; pages.position.y = 0.012; g.add(pages);
     const band = box(0.025, 0.062, 0.43, C.mats.darkwood); band.position.x = -0.12; g.add(band);
   }
-  g.position.set(px, id === "m6" ? 0.76 : 0.38, pz); g.rotation.y = 0.18;
+  const surface=id==="m6" ? .7 : id==="m5" ? .32 : .389;
+  g.position.set(px,surface+(isLetter ? .014 : .032),pz); g.rotation.y = 0.18;
   g.userData.interactY = g.position.y; C.g.add(g); return g;
 }
 
@@ -719,10 +744,10 @@ const FURNISH = {
   kitchen(C) {
     const { mats, dx, x0, x1, z0, z1, zMid, H } = C;
     // 靴箱
-    cabinet(C,.9,.75,.35,x1-.6,z0-1.95).rotation.y=Math.PI;
-    C.blk(x1 - 1.1, z0 - 2.15, x1 - 0.1, z0 - 1.75);
+    cabinet(C,.85,.75,.42,x1-.26,z0-1.49).rotation.y=-Math.PI/2;
+    C.blk(x1-.52,z0-1.92,x1-.04,z0-1.06);
     // 靴箱の上。ここに懐中電灯や鍵を置きます
-    C.itemAt = [x1 - 0.6, z0 - 1.93];
+    C.itemAt = [x1-.27,z0-1.49];
     // 押し入れ
     buildDresser(C,1.8,H,.5,x1-1.1,z1+.26);
     C.blk(x1 - 2.0, z1, x1 - 0.2, z1 + 0.5);
@@ -843,10 +868,11 @@ const FURNISH = {
     const { mats, dx, x0, x1, z1, zMid, H } = C;
     // 学習机と椅子
     cabinet(C,1.15,.72,.6,x0+.9,z1+.45);
-    C.pb(1.15, 0.5, 0.28, mats.wood, x0 + 0.9, 1.15, z1 + 0.2);
+    for(const side of [-1,1])C.pb(.035,.64,.24,mats.wood,x0+.9+side*.55,1.055,z1+.23);
+    for(const y of [1.04,1.36])C.pb(1.12,.035,.25,mats.wood,x0+.9,y,z1+.23);
+    for(let j=0;j<9;j++)C.pb(.056,.22,.16,[mats.notebook,mats.satchel,mats.envelope][j%3],x0+.48+j*.065,1.168,z1+.24);
     C.blk(x0 + 0.3, z1, x0 + 1.5, z1 + 0.8);
-    C.pb(0.42, 0.06, 0.42, mats.wood, x0 + 0.9, 0.42, z1 + 1.0);
-    C.pb(0.05, 0.4, 0.05, mats.wood, x0 + 0.75, 0.2, z1 + 1.0);
+    deskChair(C,x0+.9,z1+1.19);
     // ランドセル
     C.pb(0.3, 0.36, 0.22, mats.satchel, x0 + 1.7, 0.18, z1 + 0.9);
     // 本棚
@@ -937,7 +963,7 @@ const FURNISH = {
     const specs = [
       [x0 + 0.12, 1.15, z1 + 1.4, Math.PI / 2, 0.75, 1.75],
       [x1 - 0.12, 1.15, z1 + 2.1, -Math.PI / 2, 0.75, 1.75],
-      [dx + 0.9, 1.1, z1 + 0.08, 0, 0.7, 1.6],
+      [dx + 1.44, 1.1, z1 + 0.008, 0, 0.7, 1.6],
     ];
     specs.forEach(([px, py, pz, ry, w, h]) => {
       // 壁から手前へ出す向き
@@ -959,8 +985,8 @@ const FURNISH = {
   futon(C) {
     const { mats, dx, x0, x1, z1, zMid } = C;
     C.pb(1.15, 0.09, 1.95, mats.futon, dx - 0.5, 0.05, z1 + 1.3);
-    const kake = C.pb(1.2, 0.16, 1.9, mats.futon2, dx - 0.5, 0.14, z1 + 1.3);
-    C.pb(0.5, 0.13, 0.32, mats.pillow, dx - 0.5, 0.15, z1 + 2.15);
+    const kake = C.pb(1.17, 0.135, 1.51, mats.futon2, dx - 0.5, 0.161, z1 + 1.12);
+    pillow(C.g,.62,dx-.5,.185,z1+2.1);
     C.blk(dx - 1.15, z1 + 0.3, dx + 0.15, z1 + 2.3);
     // ふくらみ
     const bulge = new THREE.Mesh(new THREE.SphereGeometry(0.42, 12, 8), mats.futon2);
@@ -978,6 +1004,7 @@ const FURNISH = {
   flowers(C) {
     const { mats, dx, x0, x1, z1, zMid } = C;
     // 棚
+    for(const side of [-1,1])C.pb(.055,1.57,.35,mats.wood,dx+side*1.07,.785,z1+.2);
     C.pb(2.2, 0.06, 0.34, mats.wood, dx, 0.95, z1 + 0.2);
     C.pb(2.2, 0.06, 0.34, mats.wood, dx, 1.45, z1 + 0.2);
     C.blk(dx - 1.2, z1, dx + 1.2, z1 + 0.4);
@@ -987,10 +1014,12 @@ const FURNISH = {
       C.g.add(v);
       // 枯れた茎
       for (let k = 0; k < 3; k++) {
-        const s = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.35, 5), mats.driedStem);
-        s.position.set(px + (Math.random() - 0.5) * 0.07, py + h + 0.16, pz + (Math.random() - 0.5) * 0.05);
+        const s = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.006, 0.235, 6), mats.driedStem);
+        s.position.set(px + (Math.random() - 0.5) * 0.07, py + h + 0.095, pz + (Math.random() - 0.5) * 0.05);
         s.rotation.z = (Math.random() - 0.5) * 0.5;
         C.g.add(s);
+        const bud=new THREE.Mesh(new THREE.IcosahedronGeometry(.031,0),mats.driedStem);
+        bud.position.copy(s.position);bud.position.x-=.115*Math.sin(s.rotation.z);bud.position.y+=.115*Math.cos(s.rotation.z);C.g.add(bud);
       }
     };
     for (let i = 0; i < 5; i++) vase(dx - 0.9 + i * 0.45, 0.98, z1 + 0.2, 0.2, mats.porcelain);
@@ -1006,8 +1035,8 @@ const FURNISH = {
     const { mats, dx, x0, x1, z1, zMid, H } = C;
     // 積み上がった家財で、奥をふさぐ
     for (let i = 0; i < 9; i++) {
-      const px = x0 + 0.5 + (i % 3) * 1.75;
-      const py = 0.35 + Math.floor(i / 3) * 0.72;
+      const px = x0 + 1.07 + (i % 3) * 1.78;
+      const py = .34 + Math.floor(i / 3) * .68;
       C.pb(1.5, 0.68, 0.55, i % 2 ? mats.wood : mats.cardboard, px, py, z1 + 1.05, (Math.random() - 0.5) * 0.12);
     }
     C.blk(x0, z1 + 0.6, x1, z1 + 1.5);
@@ -1035,11 +1064,10 @@ const FURNISH = {
     for(const xx of [-.56,.56])for(const zz of [-.24,.24])C.pb(.045,.69,.045,mats.darksteel,deskX+xx,.35,deskZ+zz);
     cabinet(C,.38,.50,.57,deskX+.39,deskZ,.18);
     C.blk(x1 - 1.6, z1 + 0.75, x1 - 0.2, z1 + 1.45);
-    C.pb(0.42, 0.06, 0.42, mats.wood, x1 - 0.9, 0.45, z1 + 1.75);
-    C.pb(0.05, 0.42, 0.05, mats.wood, x1 - 1.05, 0.22, z1 + 1.75);
+    deskChair(C,deskX,z1+1.86);
     // 貼り紙
     C.wall(0.42, 0.52, mats.notice, x1 - 0.05, 1.6, z1 + 1.2, -Math.PI / 2);
-    C.itemAt = [x0 + 1.1, z1 + 0.95];
+    C.itemAt = [deskX-.31,deskZ+.14];
     lowTable(C, dx, zMid - 1.4);
     C.detailAt = [x0 + 1.1, z1 + 0.95];
   },
@@ -1050,7 +1078,12 @@ const FURNISH = {
     cabinet(C,.9,.5,.42,dx,z1+.5);
     const body = C.pb(0.82, 0.68, 0.62, mats.appliance, dx, 0.84, z1 + 0.5);
     C.blk(dx - 0.5, z1 + 0.15, dx + 0.5, z1 + 0.85);
-    const screen = C.wall(0.62, 0.48, mats.tvScreen, dx, 0.88, z1 + 0.82);
+    C.pb(.78,.62,.036,mats.darksteel,dx,.84,z1+.822);
+    const screen=C.wall(.60,.46,mats.tvScreen,dx-.06,.86,z1+.845);
+    for(const y of [.76,.9,1.04]){
+      const dial=new THREE.Mesh(new THREE.CylinderGeometry(.034,.034,.025,16),mats.kitchenSteel);
+      dial.rotation.x=Math.PI/2;dial.position.set(dx+.316,y,z1+.855);C.g.add(dial);
+    }
     const glow = new THREE.PointLight(0xaebfd0, 2.2, 4.5, 1.8);
     glow.position.set(dx, 0.95, z1 + 1.1);
     C.g.add(glow);
@@ -1064,6 +1097,7 @@ const FURNISH = {
   // ぬいぐるみ
   dolls(C) {
     const { mats, dx, x0, x1, z1, zMid } = C;
+    for(const side of [-1,1])C.pb(.055,1.42,.31,mats.wood,dx+side*1.12,.71,z1+.18);
     C.pb(2.3, 0.06, 0.3, mats.wood, dx, 0.85, z1 + 0.18);
     C.pb(2.3, 0.06, 0.3, mats.wood, dx, 1.32, z1 + 0.18);
     C.blk(dx - 1.2, z1, dx + 1.2, z1 + 0.35);
@@ -1117,16 +1151,16 @@ const FURNISH = {
   home(C) {
     const { mats, dx, x0, x1, z1, zMid, H } = C;
     // 母の机（ノートが置いてある）
-    C.pb(1.0, 0.7, 0.5, mats.wood, x0 + 1.0, 0.35, z1 + 0.8);
+    writingTable(C,1,.7,.59,x0+1,z1+.8);
     C.blk(x0 + 0.4, z1 + 0.5, x0 + 1.6, z1 + 1.1);
     C.goalAt = [x0 + 1.0, z1 + 0.8];
     // 押し入れ・ちゃぶ台・座布団
     buildDresser(C,1.8,H,.5,x1-1.1,z1+.26);
     C.blk(x1 - 2.0, z1, x1 - 0.2, z1 + 0.5);
     lowTable(C, dx, zMid - 1.5);
-    C.pb(0.6, 0.09, 0.6, mats.cushion, dx - 0.75, 0.05, zMid - 1.5);
+    if(mats.style!=="japanese")C.pb(.55,.09,.55,mats.cushion,dx-.88,.05,zMid-1.5);
     // 灰皿の上の線香
-    C.pb(0.18, 0.04, 0.18, mats.porcelain, dx + 0.3, 0.4, zMid - 1.5);
+    C.pb(.14,.028,.14,mats.porcelain,dx+.29,.404,zMid-1.34);
     C.detailAt = [dx + 0.55, zMid - 2.1];
   },
 };
@@ -1170,6 +1204,12 @@ function buildStair(g, col, inter, floorDef, mats, canExit) {
   const fl = plane(x1 - x0, z1 - z0, mats.fstair);
   fl.rotation.x = -Math.PI / 2;
   put(g, fl, cx, 0.01, cz);
+  // Fill the recess between the landing and the corridor, including the soffit.
+  const depth=-x1, span=D.CORR_Z1;
+  put(g,box(depth+.01,.08,span,mats.fstair),x1/2,-.03,span/2);
+  put(g,box(depth+.01,H-D.CEIL,span,mats.wall),x1/2,(H+D.CEIL)/2,span/2);
+  for(const z of [-.055,span+.055])put(g,box(depth+.01,H,.11,mats.wall),x1/2,H/2,z);
+  for(const [a,b] of [[z0,0],[span,z1]])put(g,box(.08,H,b-a,mats.wall),x1,H/2,(a+b)/2);
 
   const cl = plane(x1 - x0, z1 - z0, mats.ceil);
   cl.rotation.x = Math.PI / 2;
