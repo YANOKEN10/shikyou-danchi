@@ -153,6 +153,7 @@ export class Versus {
       );
       shaft.position.z = 0.1;
       grp.add(ring, shaft);
+      grp.scale.setScalar(.6);
       // 暗くても見つかるように、ほのかな光
       const glow = new THREE.PointLight(0xffdf9a, 2.2, 3.2, 1.6);
       grp.add(glow);

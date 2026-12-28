@@ -1,6 +1,6 @@
-#gate{background:linear-gradient(95deg,#030608ef 5%,#05090c96 58%,#04060847),url('../assets/generated/ending-exterior-dawn-v1.png') 64% center/cover;overflow:auto;align-items:safe center}
+#gate{background:linear-gradient(95deg,#030608ef 5%,#05090c96 58%,#04060847),url('../assets/generated/danchi-home.webp') 64% center/cover;overflow:auto;align-items:safe center}
 #gate::before,#gate::after,#gate .panel::after,#gate .panel>.hint,#gate [data-mode=guest],#gate:not(.account) :is(#homeBack,#gLead,.tabs,#fields,#go,#guestNote),#gate.account :is(#skip,#cont,#toVersus,#homeAccount){display:none!important}
-#gate .panel{width:min(470px,100%);max-height:none;height:auto;overflow:visible;padding:clamp(18px,5vw,36px);background:linear-gradient(145deg,#0c1114f5,#07090be6);border:1px solid #af977c4d;box-shadow:0 22px 80px #0009;box-sizing:border-box;margin:auto}
+#gate .panel{width:min(470px,100%);max-height:none;height:auto;overflow:visible;padding:clamp(18px,5vw,36px);background:linear-gradient(145deg,#0c1114ca,#07090bb8);border:1px solid #af977c4d;box-shadow:0 22px 80px #0009;box-sizing:border-box;margin:auto}
 #gate .language-picker{justify-content:flex-end;font-size:12px;color:#bcb4a4;margin-bottom:24px}
 #gate #gTitle{text-align:center;font-size:clamp(30px,8vw,48px);line-height:1.4;margin:0;letter-spacing:.09em;text-indent:0}
 #gate #gSub{margin:6px 0 26px;letter-spacing:.12em;color:#c5af8c}
@@ -21,3 +21,5 @@
 @media(max-height:500px){#gate .panel{padding:12px 20px}#gate .language-picker{margin-bottom:0}#gate #gTitle{font-size:24px}#gate #gSub{margin:0 0 8px}#gate button.modeTile{padding:8px 32px 8px 14px;margin-bottom:6px}.modeTile strong{font-size:17px}.modeTile small{margin-top:0}}
 
 #gate.account .nightArchive{display:none}.nightArchive{margin-top:10px;border-top:1px solid #8e795a70;color:#d5c29a}.nightArchive summary{cursor:pointer;padding:13px 4px;line-height:1.6}.nightArchive details{border-left:2px solid #905347;padding-left:12px}.nightArchive p{font-size:14px;line-height:1.85;color:#cec7b7;overflow-wrap:anywhere}.nightArchive details p{font-family:var(--mincho)}
+
+#gate[aria-busy] .panel{opacity:.7}#gate[aria-busy]::after{display:block!important;content:"";position:fixed;inset:47% auto auto calc(50% - 17px);width:30px;height:30px;border:2px solid #fff4;border-top-color:#f7dab1;border-radius:50%;background:none;opacity:1;animation:waiting 1s linear infinite;z-index:20}@keyframes waiting{to{transform:rotate(360deg)}}

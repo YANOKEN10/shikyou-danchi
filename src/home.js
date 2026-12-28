@@ -1,4 +1,4 @@
-import {archive} from './another-night.js';
+import {archive} from './endings.js';
 import {language,tr} from './i18n.js';
 import {MEMO_ORDER,currentGoal} from './story.js';
 const labels={

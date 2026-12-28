@@ -59,20 +59,20 @@ function generatedTexture(path, rx = 1, ry = 1) {
   tex.repeat.set(rx, ry);
   return tex;
 }
-const dresserAtlas=generatedTexture('./assets/generated/dresser-walnut-v1.png');
-const bathAtlas = generatedTexture('./assets/generated/bath-porcelain-tile-v1.png');
+const dresserAtlas=generatedTexture('./assets/generated/dresser-walnut-v1-lite.webp');
+const bathAtlas = generatedTexture('./assets/generated/bath-porcelain-tile-v1-lite.webp');
 function bathTexture(tile=false,floor=false){const t=bathAtlas.clone();t.repeat.set(.494,tile&&floor?.49:.99);t.offset.set(tile?.502:.002,.004);return t;}
-const entityAtlas = generatedTexture("./assets/entity-red-atlas.png");
-const generatedWall = generatedTexture("./assets/generated/wall-plaster-v2.png?v=20260906", 2, 1);
+const entityAtlas = generatedTexture("./assets/entity-red-atlas-lite.webp");
+const generatedWall = generatedTexture("./assets/generated/wall-plaster-v2-lite.webp", 2, 1);
 const generatedTatami = generatedTexture("./assets/generated/tatami-aged.webp", 2, 2);
-const interiorAtlas = generatedTexture("./assets/generated/interior-decay-atlas-v2.png?v=20260830");
-const wetAreaAtlas = generatedTexture("./assets/generated/wet-area-decay-atlas-v1.png?v=20260831");
+const interiorAtlas = generatedTexture("./assets/generated/interior-decay-atlas-v2-lite.webp");
+const wetAreaAtlas = generatedTexture("./assets/generated/wet-area-decay-atlas-v1-lite.webp");
 // 四分割素材では鏡の中で顔が小さく潰れたため、鏡だけは縦長の専用画像を原寸で使う。
-const roomSurfacesAtlas = generatedTexture("./assets/generated/room-surfaces-atlas-v1.png?v=20260901");
-const butsudanAtlas = generatedTexture("./assets/generated/butsudan-atlas-v1.png?v=20260901");
-const generatedWindow = generatedTexture("./assets/generated/window-night-v1.png?v=20260905");
-const fridgeInterior = generatedTexture("./assets/generated/fridge-interior-v1.png?v=20260905");
-const fridgeDoorInside = generatedTexture("./assets/generated/fridge-door-inside-v1.png?v=20260905");
+const roomSurfacesAtlas = generatedTexture("./assets/generated/room-surfaces-atlas-v1-lite.webp");
+const butsudanAtlas = generatedTexture("./assets/generated/butsudan-atlas-v1-lite.webp");
+const generatedWindow = generatedTexture("./assets/generated/window-night-v1-lite.webp");
+const fridgeInterior = generatedTexture("./assets/generated/fridge-interior-v1-lite.webp");
+const fridgeDoorInside = generatedTexture("./assets/generated/fridge-door-inside-v1-lite.webp");
 
 // 一枚の生成画像を六つの素材へ切り分け、通信量を増やさず家具ごとの質感を変える。
 function interiorTexture(col, row) {
@@ -283,7 +283,7 @@ function buildUnit(g, col, inter, unit, dx, mats, room, fx) {
 
   /* --- 部屋の中のもの（拾う・読む） --- */
   if (unit.item) {
-    const at = C.itemAt || [x0 + 1.0, z0 - 0.9];
+    const at = unit.item==="key3" ? [x1-.075,z0-1.93] : C.itemAt || [x0 + 1.0, z0 - 0.9];
     const prop = buildItemProp(C, unit.item, at[0], at[1]);
     inter.push({
       x: at[0], y: prop.userData.interactY || 0.8, z: at[1], r: 1.35,
@@ -548,14 +548,22 @@ function buildItemProp(C, id, px, pz) {
     const sw = box(0.055, 0.035, 0.075, C.mats.switchMat); sw.position.set(0, 0.085, -0.02); g.add(sw);
     g.position.set(px, 0.86, pz); g.rotation.y = -0.22; g.userData.interactY = 0.86;
   } else if (id.indexOf("key") === 0) {
-    // 鍵穴ほどの大きさでは床や壁の汚れに紛れるため、赤い札を含めて一目で鍵と読める縮尺にする。
-    const bow = new THREE.Mesh(new THREE.TorusGeometry(0.105, 0.026, 8, 20), C.mats.key);
-    bow.rotation.x = Math.PI / 2; bow.position.x = -0.11; g.add(bow);
-    const shaft = box(0.3, 0.035, 0.06, C.mats.key); shaft.position.x = 0.08; g.add(shaft);
-    const toothA = box(0.075, 0.09, 0.06, C.mats.key); toothA.position.set(0.2, -0.035, 0); g.add(toothA);
-    const toothB = box(0.06, 0.065, 0.06, C.mats.key); toothB.position.set(0.27, -0.025, 0); g.add(toothB);
-    const tag = box(0.2, 0.035, 0.14, C.mats.keyTag); tag.position.x = -0.29; g.add(tag);
-    g.position.set(px, 0.94, pz); g.rotation.set(0.18, -0.2, -0.18); g.userData.interactY = 0.94;
+    // Hang the key by its ring above the shoe cabinet. The hook stays on the wall.
+    const hook=box(.10,.012,.012,C.mats.darksteel);
+    hook.position.set(px+.017,1.389,pz);C.g.add(hook);
+    const stud=new THREE.Mesh(new THREE.SphereGeometry(.011,10,8),C.mats.key);stud.position.set(px-.032,1.389,pz);C.g.add(stud);
+    const plate=box(.03,.125,.094,C.mats.wood);
+    plate.position.set(px+.055,1.37,pz);C.g.add(plate);
+    const brass=C.mats.key;
+    const ring=new THREE.Mesh(new THREE.TorusGeometry(.022,.003,8,28),brass);
+    ring.position.y=.035;g.add(ring);
+    const shaft=box(.013,.08,.006,brass);shaft.position.y=-.026;g.add(shaft);
+    for(const [y,w] of [[-.059,.021],[-.043,.015]]){
+      const tooth=box(w,.009,.006,brass);tooth.position.set(.009,y,0);g.add(tooth);
+    }
+    const tag=box(.035,.071,.005,C.mats.keyTag);
+    tag.position.set(-.029,-.012,-.008);tag.rotation.z=-.33;g.add(tag);
+    g.position.set(px,1.34,pz);g.rotation.y=-Math.PI/2;g.userData.interactY=1.34;
   } else {
     const cell = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.18, 10), C.mats.darksteel);
     cell.rotation.z = Math.PI / 2; g.add(cell); g.position.set(px, 0.78, pz); g.userData.interactY = 0.78;
@@ -568,8 +576,8 @@ function buildItemProp(C, id, px, pz) {
 export function addEmergencyBattery(floor, room) {
   const x = room.dx + 0.42, z = -1.05;
   const prop = buildItemProp({ g: floor.group, mats: floor.mats }, "battery", x, z);
-  prop.position.y = 0.08;
-  prop.scale.setScalar(1.8);
+  prop.position.y = 0.034;
+  prop.scale.setScalar(.72);
   floor.inter.push({ kind: "item", id: "battery", emergency: true, roomNo: room.no,
     x, y: 0.08, z, r: 1.35, label: "交換用の電池を取る", prop });
 }
@@ -1658,7 +1666,7 @@ export function buildEntity() {
   fabric.repeat.set(0.496, 0.412); fabric.offset.set(0.502, 0.586);
   const cloth = new THREE.MeshStandardMaterial({map:fabric, color:0xb86666, roughness:0.91, side:THREE.DoubleSide});
   const clothDark = new THREE.MeshStandardMaterial({color:0x360609, roughness:0.95});
-  const skin = new THREE.MeshStandardMaterial({color:0x81796d, roughness:0.82});
+  const skin = new THREE.MeshStandardMaterial({color:0x686964, roughness:0.82});
   const wetHair = new THREE.MeshStandardMaterial({color:0x100c0c, roughness:0.4});
   const prof = [[0.42,0.05],[0.39,0.2],[0.34,0.5],[0.27,0.8],[0.17,1.12],
     [0.155,1.23],[0.21,1.4],[0.235,1.49],[0.15,1.54],[0.085,1.57]].map(([r,y])=>new THREE.Vector2(r,y));
@@ -1682,10 +1690,11 @@ export function buildEntity() {
   [-1, 1].forEach((side) => {
     const pivot = new THREE.Group();
     pivot.position.set(side * 0.235, 1.47, 0.015);
-    const upper = new THREE.Mesh(new THREE.CapsuleGeometry(0.055, 0.43, 5, 10), cloth);
+    const sleeve=profile=>new THREE.Mesh(new THREE.LatheGeometry(profile.map(([r,y])=>new THREE.Vector2(r,y)),16),cloth);
+    const upper=sleeve([[0,-.265],[.049,-.25],[.057,-.21],[.054,-.2],[.065,.12],[.078,.2],[.065,.26],[.04,.29],[0,.30]]);
     upper.position.y = -0.25;
     const elbow = new THREE.Group(); elbow.position.y = -0.5;
-    const fore = new THREE.Mesh(new THREE.CapsuleGeometry(0.042, 0.43, 5, 10), cloth);
+    const fore=sleeve([[0,-.235],[.052,-.23],[.052,-.207],[.044,-.20],[.049,.13],[.056,.18],[.051,.19],[.052,.24],[0,.27]]);
     fore.position.y = -0.24;
     const hand = new THREE.Mesh(new THREE.SphereGeometry(0.06, 14, 10), skin);
     hand.scale.set(0.72, 1.48, 0.52); hand.position.y = -0.51;
@@ -1693,11 +1702,13 @@ export function buildEntity() {
     // 指を一本ずつ作り、近接時に手が球へ見える弱点をなくす。
     const fingers = [];
     for (let j = 0; j < 5; j++) {
-      const finger = new THREE.Mesh(new THREE.CapsuleGeometry(0.009, 0.10 + j * 0.012, 3, 6), skin);
+      const finger = new THREE.Mesh(new THREE.CapsuleGeometry(0.009, [.053,.088,.104,.095,.072][j], 3, 6), skin);
       finger.position.set((j - 2) * 0.017, -0.59 - Math.abs(j - 2) * 0.007, 0.012);
-      finger.rotation.z = (j - 2) * -0.055;
+      finger.rotation.z = (j - 2) * .065;
+      if(j===0){finger.position.set(-side*.045,-.536,.018);finger.rotation.z=-side*.56}else finger.position.x=side*(j-2.5)*.018;
       elbow.add(finger); fingers.push(finger);
     }
+    pivot.scale.y=.79;
     pivot.add(upper, elbow); rig.add(pivot);
     pivot.userData.elbow = elbow; pivot.userData.fingers = fingers;
     arms.push(pivot); hands.push(hand);

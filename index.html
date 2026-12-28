@@ -8,6 +8,7 @@
 <meta name="keywords" content="死鏡団地,しきょうだんち,ホラーゲーム,ブラウザゲーム,無料ホラーゲーム,おばけアプリ,ホラーアプリ,心霊現象ゲーム,妖怪ゲーム,日本語ホラー,探索ホラー,一人称ホラー,ヤノケンゲーム,矢野健太ゲーム">
 <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
 <meta name="googlebot" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
+<link rel="preload" as="image" href="./assets/generated/danchi-home.webp" fetchpriority="high">
 <title>死鏡団地（しきょうだんち）｜無料ホラーゲーム・オンライン鬼ごっこ</title>
 <link rel="alternate" hreflang="ja" href="https://shikyou-danchi.vercel.app/languages/ja/index.html">
 <link rel="alternate" hreflang="en" href="https://shikyou-danchi.vercel.app/languages/en/index.html">
@@ -47,7 +48,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;700&family=Noto+Sans+JP:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;700&family=Noto+Sans+JP:wght@400;500&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 
 <style>
   :root {
@@ -341,7 +342,7 @@
 
   /* 外景を文章・結果・再開ボタンの背後に保ち、縦画面でも表示を途切れさせない。 */
   #ending.exterior {
-    background: linear-gradient(rgba(4,7,12,.18), rgba(4,7,12,.28)), url("./assets/generated/ending-exterior-dawn-v1.png?v=20260905") center / cover no-repeat;
+    background: linear-gradient(rgba(4,7,12,.18), rgba(4,7,12,.28)), url("./assets/generated/danchi-home.webp") center / cover no-repeat;
     backdrop-filter: none;
   }
   #ending.exterior .panel { background: rgba(6,7,10,.66); border-color: rgba(220,214,200,.22); }

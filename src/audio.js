@@ -61,20 +61,27 @@ export class Sound {
 
     this.noiseBuf = this._noise(2.0);
     this.ready = true;
-    this._loadSamples();
+    if(ctx.state==="running")this._loadSamples(true);
+    else {
+      const resumeMenu=()=>{
+        if(ctx.state!=="running"||!this._menuMusicWanted)return;
+        ctx.removeEventListener("statechange",resumeMenu);this._loadSamples(true);
+      };
+      ctx.addEventListener("statechange",resumeMenu);
+    }
 
     this._keepAwake();
     this._watchGestures();
   }
 
   // ゲーム開始を待たせないため非同期で読み込み、取れた素材から順に使用可能にする。
-  async _loadSamples() {
-    if (this._sampleLoading || !this.ctx) return;
-    this._sampleLoading = true;
-    await Promise.all(Object.entries(SAMPLE_FILES).map(async ([name, file]) => {
+  async _loadSamples(menu=false) {
+    if (!this.ctx || (!menu && this._sampleLoading)) return;
+    if(!menu)this._sampleLoading=true;
+    await Promise.all(Object.entries(SAMPLE_FILES).filter(([name])=>(name==="detuned-memory")===menu).map(async ([name, file]) => {
       try {
         const url = new URL(`../assets/audio/${file}`, import.meta.url);
-        const res = await fetch(url);
+        const res = await fetch(url,{priority:menu?"low":"auto"});
         if (!res.ok) throw new Error(`音声を取得できません: ${res.status}`);
         const buffer = await this.ctx.decodeAudioData(await res.arrayBuffer());
         this.samples.set(name, buffer);

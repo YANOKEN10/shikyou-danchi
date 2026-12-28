@@ -9,10 +9,10 @@ import * as TX from "./textures.js";
 import { D } from "./build.js";
 
 // 一枚の生成素材を四種類へ切り分け、怪異ごとに別画像を読み込む待ち時間をなくす。
-const apparitionAtlas = new THREE.TextureLoader().load("./assets/generated/ghost-phenomena-atlas-v1.png?v=20260831");
+const apparitionAtlas = new THREE.TextureLoader().load("./assets/generated/ghost-phenomena-atlas-v1-lite.webp");
 apparitionAtlas.colorSpace = THREE.SRGBColorSpace;
 apparitionAtlas.wrapS = apparitionAtlas.wrapT = THREE.RepeatWrapping;
-const mirrorApparition = new THREE.TextureLoader().load("./assets/generated/mirror-ghost-v2.png?v=20260901");
+const mirrorApparition = new THREE.TextureLoader().load("./assets/generated/mirror-ghost-v2-lite.webp");
 mirrorApparition.colorSpace = THREE.SRGBColorSpace;
 function apparitionTexture(col, row) {
   const tex = apparitionAtlas.clone();

@@ -6,6 +6,47 @@ const faceMap=texture('face.webp'),faceNormal=texture('face-normal.webp',false),
 let dataPromise;
 function data(){return dataPromise ||= Promise.all([fetch(new URL('human.json',root)).then(r=>{if(!r.ok)throw Error('CC0 mesh metadata');return r.json()}),fetch(new URL('human.bin',root)).then(r=>{if(!r.ok)throw Error('CC0 mesh data');return r.arrayBuffer()})]);}
 function geometry(d,bin){const array=a=>new ({Float32Array,Uint16Array,Uint32Array,Uint8Array}[a.type])(bin,a.offset,a.length).slice();const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(array(d.position),3));g.setAttribute('uv',new THREE.BufferAttribute(array(d.uv),2));g.setIndex(new THREE.BufferAttribute(array(d.index),1));const names=Object.keys(d.morphs);if(names.length){g.morphAttributes.position=names.map(n=>{const a=new THREE.BufferAttribute(array(d.morphs[n]),3);a.name=n;return a;});g.morphTargetsRelative=true;}g.computeVertexNormals();return g;}
+// Curved locks share one draw call. Two relative shapes bend only the free ends.
+function wetLocks(){
+ let seed=2371;
+ const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+ const pos=[],colors=[],idx=[],sway=[],drift=[],V=THREE.Vector3;
+ for(let i=0;i<284;i++){
+  const fine=i>=124,side=i%2?1:-1;
+  const a=.49+2.68*(i%124)/123+(rnd()-.5)*.11;
+  const fringe=i>=264;
+  const theta=fringe?.09+rnd()*.51:a;
+  const x=side*Math.sin(theta),z=Math.cos(theta);
+  const r=.091+rnd()*.009, w=fine?.00035+.001*rnd():.004+rnd()*.007;
+  const end=fringe?1.45+rnd()*.17:1.07+.21*rnd()+.045*z;
+  const offset=(rnd()-.5)*.036, phase=6*rnd();
+  const path=new THREE.CatmullRomCurve3([
+   new V(.009*x,1.741+rnd()*.006,-.023+.013*z),
+   new V(x*.073,1.71+rnd()*.009,z*.093-.014),
+   new V(x*r,1.634,z*(r+.01)-.014),
+   new V(x*.107+offset*.38,1.54,z*.136-.008),
+   new V(x*.13+offset,end,z*.21+.018*Math.sin(phase))]);
+  const level=.009+rnd()**3*.027,base=pos.length/3;
+  for(let j=0;j<=18;j++){
+   const t=j/18,p=path.getPoint(t),width=w*(1-t**2.3)*(.9+.11*Math.sin(phase+t*9));
+   for(let k=-1;k<=1;k++){
+    const curl=.013*Math.sin(phase+t*11)*t*t;
+    const ridge=k===0?w*.28:0;
+    pos.push(p.x+curl+width*z*k+x*ridge,p.y,p.z-width*x*k+ridge*z);
+    const shade=level*(k===0?1.18:.71);
+    colors.push(shade,shade*.84,shade*.8);
+    sway.push(.032*t*t,0,.011*t*t*Math.sin(phase));
+    drift.push(.012*t*t*Math.cos(phase),0,.022*t*t);
+    if(j&&k>-1){const b=base+j*3+k+1;idx.push(b-4,b-1,b,b-4,b,b-3)}
+   }
+  }
+ }
+ const geo=new THREE.BufferGeometry(),attr=a=>new THREE.Float32BufferAttribute(a,3);
+ geo.setAttribute('position',attr(pos));geo.setAttribute('color',attr(colors));geo.setIndex(idx);
+ geo.morphTargetsRelative=true;geo.morphAttributes.position=[attr(sway),attr(drift)];geo.computeVertexNormals();
+ const hair=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.43}));
+ hair.name='wet-locks';return hair;
+}
 export function cc0Head(haunted=false){const group=new THREE.Group();group.name=haunted?'cc0-ghost-head':'cc0-protagonist-head';group.userData.ready=data().then(([j,bin])=>{
  const faces=[];
  for(const d of j.head){const geo=geometry(d,bin),mouth=d.name==='VitMouth';const mat=new THREE.MeshStandardMaterial({map:mouth?mouthMap:faceMap,normalMap:mouth?null:faceNormal,normalScale:new THREE.Vector2(.4,.4),color:haunted?0xa6aba3:0xffffff,roughness:haunted?.72:.57});
@@ -15,9 +56,10 @@ export function cc0Head(haunted=false){const group=new THREE.Group();group.name=
  if(!mouth){const hairGeo=geo.clone(),p=geo.attributes.position,ids=[];for(let i=0;i<geo.index.count;i+=3){const a=geo.index.getX(i),b=geo.index.getX(i+1),c=geo.index.getX(i+2),y=(p.getY(a)+p.getY(b)+p.getY(c))/3,z=(p.getZ(a)+p.getZ(b)+p.getZ(c))/3;if(y>1.706||(y>1.655&&z<-.028)||(haunted&&y>1.59&&z<-.035))ids.push(a,b,c);}hairGeo.setIndex(ids);const hair=new THREE.Mesh(hairGeo,new THREE.MeshStandardMaterial({color:0x191516,roughness:.85}));hair.scale.set(1.012,1.003,1.012);group.add(hair);}
  }
  for(const x of [-.03347,.03347]){const eye=new THREE.Mesh(new THREE.SphereGeometry(.0145,20,12),new THREE.MeshStandardMaterial({color:haunted?0xcac8ad:0xddd8ce,roughness:.25}));eye.position.set(x,1.6344,.04676);group.add(eye);const iris=new THREE.Mesh(new THREE.CircleGeometry(.0062,20),new THREE.MeshStandardMaterial({color:haunted?0x9daba4:0x4b3828,roughness:.32}));iris.position.set(x,1.6344,.0614);group.add(iris);const pupil=new THREE.Mesh(new THREE.CircleGeometry(haunted?.0018:.0031,16),new THREE.MeshBasicMaterial({color:0x060505}));pupil.position.set(x,1.6344,.0616);group.add(pupil);}
- if(haunted){const hairMat=new THREE.MeshStandardMaterial({color:0x0c0b0c,roughness:.48});for(const side of [-1,1])for(let i=0;i<14;i++){const x=side*(.033+i*.004),z=.026+Math.sin(i*.6)*.014;const curve=new THREE.CatmullRomCurve3([new THREE.Vector3(x*.7,1.722,z),new THREE.Vector3(x,1.663,.066),new THREE.Vector3(side*(.075+i*.002),1.49,.036),new THREE.Vector3(side*(.07+i*.003),1.3+(i%4)*.024,.006)]);group.add(new THREE.Mesh(new THREE.TubeGeometry(curve,15,.0022+(i%3)*.0005,4,false),hairMat));}}
- if(haunted){const mat=new THREE.MeshStandardMaterial({color:0x100d10,roughness:.65});for(let i=0;i<52;i++){const a=Math.PI+i/51*Math.PI,x=Math.cos(a)*.085,z=Math.sin(a)*.09-.025;const curve=new THREE.CatmullRomCurve3([new THREE.Vector3(x,1.697,z),new THREE.Vector3(x*1.13,1.56,z*1.1),new THREE.Vector3(x*1.2,1.35,z*.8-.02),new THREE.Vector3(x*1.15,1.22+(i%5)*.018,z*.7)]);group.add(new THREE.Mesh(new THREE.TubeGeometry(curve,14,.0032,4,false),mat));}}
- group.userData.animate=(time,strength=0)=>{for(const mesh of faces){const d=mesh.morphTargetDictionary,v=mesh.morphTargetInfluences;v[d.Angry]=haunted?.55+strength*.3:0;v[d.Jaw_Lower]=haunted?.22+strength*.55:0;v[d.Mouth_Large_Opened]=haunted?strength*.4:0;v[d.Eyes_Closed_Max]=haunted?0:Math.pow(Math.max(0,Math.sin(time*.85)),40)*.9;}};
+ const locks=haunted?wetLocks():null;if(locks)group.add(locks);
+ group.userData.animate=(time,strength=0)=>{
+ if(locks){locks.morphTargetInfluences[0]=Math.sin(time*.52)*(.24+strength*.6);locks.morphTargetInfluences[1]=Math.sin(time*.73)*(.18+strength*.44)}
+ for(const mesh of faces){const d=mesh.morphTargetDictionary,v=mesh.morphTargetInfluences;v[d.Angry]=haunted?.55+strength*.3:0;v[d.Jaw_Lower]=haunted?.22+strength*.55:0;v[d.Mouth_Large_Opened]=haunted?strength*.4:0;v[d.Eyes_Closed_Max]=haunted?0:Math.pow(Math.max(0,Math.sin(time*.85)),40)*.9;}};
  group.userData.animate(0,haunted?.25:0);return group;
  }).catch(e=>{group.userData.error=e.message;console.warn(e);});return group;}
 export function cc0Person(){const group=new THREE.Group();group.name='cc0-protagonist';const head=cc0Head();group.add(head);group.userData.head=head;

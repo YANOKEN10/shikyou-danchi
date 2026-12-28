@@ -1,6 +1,6 @@
 #titleScreen{position:fixed;inset:0;z-index:100;background:#080c10;isolation:isolate;overflow:hidden;opacity:1;transition:opacity .45s ease}
 #titleScreen.leaving{opacity:0;pointer-events:none}
-.title-scene{position:absolute;inset:0;background:url('../assets/generated/ending-exterior-dawn-v1.png') 64% center/cover no-repeat;filter:brightness(.48) saturate(.35);transform:scale(1.025)}
+.title-scene{position:absolute;inset:0;background:url('../assets/generated/danchi-home.webp') 64% center/cover no-repeat;filter:brightness(.63) saturate(.35);transform:scale(1.025)}
 #titleScreen::after{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,transparent 15%,#02050866 65%,#020305dd 100%),linear-gradient(0deg,#030507e6,transparent 35%,#07101833);z-index:1}
 .title-mist{position:absolute;inset:-15%;background:radial-gradient(ellipse at 30% 65%,#8ea4b01a,transparent 55%),linear-gradient(165deg,transparent 30%,#bbc4bf0c 48%,transparent 65%);animation:title-drift 22s ease-in-out infinite alternate;pointer-events:none}
 #titleEnter{position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:0;background:transparent;color:#e8e4da;z-index:2;cursor:pointer;font-family:var(--mincho);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:70px 20px 100px;text-align:center;-webkit-appearance:none;box-shadow:none}

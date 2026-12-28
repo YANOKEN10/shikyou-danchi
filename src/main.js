@@ -1,6 +1,7 @@
 import {home} from './home.js';
 import './control-labels.js';
-import {vsText} from './versus-presentation.js';
+import {language} from './i18n.js';
+const vsText=(ja,en,es)=>language==='en'?en:language==='es'?es:tr(ja);
 import { showTitleScreen } from './title-screen.js';
 import { initLocale, tr } from "./i18n.js";
 import { showOnboarding } from "./onboarding.js";
@@ -12,9 +13,9 @@ import { showOnboarding } from "./onboarding.js";
 // ============================================================
 import { Sound } from "./audio.js";
 import { Cloud } from "./cloud.js";
-import { Game } from "./game.js";
+
 import { Net } from "./net.js";
-import { Versus } from "./versus.js";
+
 import { TITLE, SUB, FLOORS, MEMO_ORDER } from "./story.js";
 
 initLocale();
@@ -187,8 +188,11 @@ function chooseSave(local, remote) {
 
 /* ---------------- 開始 ---------------- */
 
-function ensureGame() {
+async function ensureGame() {
   if (game) return game;
+  const {Game}=await import("./game.js");
+  if(game)return game;
+  snd._loadSamples();
   game = new Game($("screen"), snd, cloud);
   game.onWantLogin = () => {
     snd.setMenuMusic(true);
@@ -224,20 +228,21 @@ function bindTouch(g) {
 
 async function begin(payload) {
   snd.setMenuMusic(false);
-  gate.classList.remove("show");
   $("pick").classList.remove("show");
   setMsg("");
 
   let g;
   try {
-    g = ensureGame();
+    gate.inert=true;gate.setAttribute("aria-busy","true");
+    g = await ensureGame();
+    gate.classList.remove("show");
   } catch (e) {
     // 3D が始められない端末。理由を出して、開いたままにしない
     gate.classList.add("show");
     snd.setMenuMusic(true);
     setMsg("この端末では画面を描き始められませんでした。ブラウザを新しくするか、別の端末でお試しください。（" + (e && e.message ? e.message : "原因不明") + "）", "err");
     return;
-  }
+  } finally { gate.inert=false;gate.removeAttribute("aria-busy"); }
   updateWho();
 
   if (fromPause) {
@@ -359,7 +364,8 @@ $("startGame").onclick = async () => {
   const slots = net.roster().map((r) => r.slot);
   const oni = slots[Math.floor(Math.random() * slots.length)];
   await net.begin();
-  const g = ensureGame();
+  const g = await ensureGame();
+  const {Versus}=await import("./versus.js");
   versus = new Versus(g, net);
   versus.onAgain = () => location.reload();
   const keys = null;   // ホストが決めて、下で配ります
@@ -375,12 +381,13 @@ $("startGame").onclick = async () => {
   });
 };
 
-function lobbyMessage(from, o) {
+async function lobbyMessage(from, o) {
   if (!o || o.t !== "go") return;
   net.stopPolling();
   net.started = true;
   net.syncMembers(o.members);
-  const g = ensureGame();
+  const g = await ensureGame();
+  const {Versus}=await import("./versus.js");
   versus = new Versus(g, net);
   versus.onAgain = () => location.reload();
   g.onQuitVersus = quitVersus;
@@ -389,7 +396,7 @@ function lobbyMessage(from, o) {
 }
 
 async function quitVersus() {
-  const g = ensureGame();
+  const g = await ensureGame();
   g.endVersus();
   versus = null;
   await net.leave();
@@ -413,6 +420,7 @@ $("codeIn").addEventListener("input", () => {
 
 (async function boot() {
   await showTitleScreen();
+  if(!navigator.connection?.saveData)import("./game.js").catch(()=>{});
   showFields();
   gate.classList.add("show");
   $("gTitle").textContent = TITLE;
