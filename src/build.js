@@ -358,16 +358,31 @@ function commonRoom(C) {
   shade.position.set(dx, H - 0.105, shadeZ);
   C.g.add(shade);
   const cord = new THREE.Mesh(new THREE.CylinderGeometry(.003,.003,.62,6),mats.cord);
-  cord.position.set(dx + 0.16, H - 0.5, shadeZ);
+  cord.geometry.translate(0,-.31,0);
+  cord.position.set(dx+.16,H-.105,shadeZ);
   C.g.add(cord);
   const knob = new THREE.Mesh(new THREE.SphereGeometry(.009,12,8),new THREE.MeshBasicMaterial({color:0x584e3e}));knob.scale.y=1.35;
-  knob.position.set(dx + 0.16, H - 0.84, shadeZ);
-  C.g.add(knob);
+  knob.position.set(0,-.62,0);
+  cord.add(knob);
   C.fx.push({ kind: "cord", mesh: cord, knob, x: dx, z: shadeZ, base: H - 0.5, sway: 0 });
 
   // 玄関の靴（そろえてある／片方だけ裏返っている）
-  C.pb(0.11, 0.06, 0.26, mats.darkwood, dx - 0.22, 0.03, z0 - 0.35, 0.1);
-  C.pb(0.11, 0.06, 0.26, mats.darkwood, dx + 0.02, 0.03, z0 - 0.38, Math.random() < 0.4 ? 2.6 : -0.1);
+  const leather=lam({color:C.unit.no%2?0x59443a:0x424344});
+  const oval=new THREE.SphereGeometry(1,12,8);
+  for(const side of [-1,1]){
+    const shoe=new THREE.Group();
+    shoe.position.set(dx-.14+side*.09,.012,z0-.37+side*.012);
+    shoe.rotation.y=side*.12+(side===1&&C.unit.no%3===0?2.35:0);
+    const part=(mat,w,h,d,y,z)=>{
+      const m=new THREE.Mesh(oval,mat);
+      m.scale.set(w,h,d);m.position.set(0,y,z);shoe.add(m);
+    };
+    part(mats.darksteel,.059,.016,.142,.01,0);
+    part(leather,.055,.036,.11,.036,.032);
+    part(leather,.051,.051,.064,.052,-.069);
+    part(mats.darkwood,.034,.01,.044,.096,-.069);
+    C.g.add(shoe);
+  }
 
   // カレンダー
   const cal = plane(0.34, 0.47, mats.calendar);
@@ -430,11 +445,11 @@ function commonWetArea(C) {
     C.pb(.08, H - 1.92, doorW, mats.wetWall, right, (H + 1.92) / 2, (gap0 + gap1) / 2);
     const dc = C.col.add(right - 0.05, gap0, right + 0.05, gap1, "fixtureDoor");
     // 戸口は正のZ方向へ続くため、閉状態では戸板も正のZへ伸ばして隙間を塞ぐ。
-    hingedDoor(C, { x: right, z: gap0, w: doorW, h: 1.92, mat: mats.wetDoor, shut: -Math.PI / 2, opened: 0,
+    return hingedDoor(C, { x: right, z: gap0, w: doorW, h: 1.92, mat: mats.wetDoor, shut: -Math.PI / 2, opened: 0,
       collider: dc, ix: right + 0.38, iz: (gap0 + gap1) / 2, label: name + "を開ける" });
   };
-  makeFront(split, front, "トイレ");
-  makeFront(back, split, "風呂");
+  const toiletDoor=makeFront(split, front, "トイレ");
+  const bathDoor=makeFront(back, split, "風呂");
 
   // Continuous ceramic shell curves over the rim and down inside the bowl.
   const toilet=new THREE.Group();toilet.name='toilet';toilet.position.set(left+.58,.065,z0-.88);toilet.rotation.y=-Math.PI/2;C.g.add(toilet);
@@ -460,7 +475,7 @@ function commonWetArea(C) {
   C.blk(left + .14, z0 - 1.17, left + 1.02, z0 - .59);
 
   // 狭いトイレほど鏡の中の奥行きが不自然に見えるため、便器の横に縦長の鏡を置く。
-  addWetMirror(C, left + 0.035, 1.38, z0 - 0.94, Math.PI / 2, 0.52, 0.78, "トイレの鏡を覗く");
+  addWetMirror(C, left + 0.035, 1.38, z0 - 0.94, Math.PI / 2, 0.52, 0.78, "トイレの鏡を覗く",toiletDoor);
   const toiletStain = plane(0.58, 0.72, mats.damp);
   toiletStain.rotation.x = -Math.PI / 2;
   toiletStain.position.set(left + 0.6, 0.068, z0 - 0.92);
@@ -472,7 +487,7 @@ function commonWetArea(C) {
   C.blk(tubX - tubW / 2 - 0.04, tubZ - tubD / 2 - 0.04, tubX + tubW / 2 + 0.04, tubZ + tubD / 2 + 0.04);
 
   // 浴室の鏡は洗い場から正面に見える位置へ置き、見続けたときだけ人影を出す。
-  addWetMirror(C, left + 0.035, 1.35, z0 - 2.35, Math.PI / 2, 0.62, 0.76, "風呂の鏡を覗く");
+  addWetMirror(C, left + 0.035, 1.35, z0 - 2.35, Math.PI / 2, 0.62, 0.76, "風呂の鏡を覗く",bathDoor);
   // 右壁を共通の台所にし、部屋の種類にかかわらず流しと冷蔵庫を持たせる。
   // 冷蔵庫と流しの背面だけを古いタイルにし、居室の壁紙へ水汚れが唐突に続かないよう区切る。
   C.wall(3.35, 1.82, mats.kitchenWall, x1 - 0.025, 1.03, z0 - 1.82, -Math.PI / 2);
@@ -495,13 +510,13 @@ function commonWetArea(C) {
   buildFridge(C, x1 - [.54,.64,.55][C.layout], z0 - [3.08,3.35,3.6][C.layout]);
 }
 
-function addWetMirror(C, px, py, pz, ry, w, h, label) {
+function addWetMirror(C, px, py, pz, ry, w, h, label, door) {
   const frame = box(0.055, h + 0.1, w + 0.1, C.mats.rustedSteel);
   frame.position.set(px, py, pz); C.g.add(frame);
   const mirror = C.wall(w, h, C.mats.mirror, px + 0.035, py, pz, ry);
   // 指形の曇りは小さな鏡では記号のように見えたため、腐食した鏡面だけを残して自然な汚れにする。
   // 鏡像の人影を鏡面よりわずかに手前へ置き、ちらつき時のZファイティングを避ける。
-  addGhost(C, mirror, px + 0.052, py - 0.05, pz, ry, w * 0.68, h * 0.82);
+  addGhost(C, mirror, px + 0.052, py - 0.05, pz, ry, w * 0.68, h * 0.82).wetDoor=door;
   C.inter.push({ x: px + 0.42, y: py, z: pz, r: 0.95, kind: "detail", label,
     say: "曇った鏡に、自分ではない息の跡が増えている。", scare: "mirror", once: true });
   return { mirror };
@@ -748,8 +763,8 @@ const FURNISH = {
     // 靴箱の上。ここに懐中電灯や鍵を置きます
     C.itemAt = [x1-.27,z0-1.49];
     // 押し入れ
-    buildDresser(C,1.8,H,.5,x1-1.1,z1+.26);
-    C.blk(x1 - 2.0, z1, x1 - 0.2, z1 + 0.5);
+    buildDresser(C,1.64,H,.5,x1-1.1,z1+.26);
+    C.blk(x1 - 1.92, z1, x1 - 0.28, z1 + 0.5);
     // ちゃぶ台
     lowTable(C, dx, zMid - 1.4);
     C.detailAt = [x1 - 0.6, z0 - 2.0];
@@ -1141,8 +1156,8 @@ const FURNISH = {
     C.g.add(bulge);
     C.blk(x1 - 1.7, z1 + 0.25, x1 - 0.5, z1 + 2.15);
     C.fx.push({ kind: "bulge", mesh: bulge, y0: 0.15 });
-    buildDresser(C,1.8,C.H,.5,x0+1.1,z1+.26);
-    C.blk(x0 + 0.2, z1, x0 + 2.0, z1 + 0.5);
+    buildDresser(C,1.64,C.H,.5,x0+1.1,z1+.26);
+    C.blk(x0 + 0.28, z1, x0 + 1.92, z1 + 0.5);
     C.detailAt = [dx - 0.9, zMid - 1.6];
   },
 
@@ -1154,8 +1169,8 @@ const FURNISH = {
     C.blk(x0 + 0.4, z1 + 0.5, x0 + 1.6, z1 + 1.1);
     C.goalAt = [x0 + 1.0, z1 + 0.8];
     // 押し入れ・ちゃぶ台・座布団
-    buildDresser(C,1.8,H,.5,x1-1.1,z1+.26);
-    C.blk(x1 - 2.0, z1, x1 - 0.2, z1 + 0.5);
+    buildDresser(C,1.64,H,.5,x1-1.1,z1+.26);
+    C.blk(x1 - 1.92, z1, x1 - 0.28, z1 + 0.5);
     lowTable(C, dx, zMid - 1.5);
     if(mats.style!=="japanese")C.pb(.55,.09,.55,mats.cushion,dx-.88,.05,zMid-1.5);
     // 灰皿の上の線香
@@ -1190,7 +1205,8 @@ function addGhost(C, mirror, px, py, pz, ry, w, h) {
   m.rotation.y=ry||0; C.g.add(m);
   const reflection = new THREE.Mesh(geometry.clone(),mat.clone()); reflection.visible=false;reflection.material.opacity=.82;reflection.userData.mirrorOverlay=true;
   reflection.position.copy(m.position); reflection.rotation.copy(m.rotation); C.g.add(reflection);
-  C.fx.push({kind:'mirror',mesh:m,reflection,mirror,x:px,z:pz,t:6+Math.random()*8});
+  const effect={kind:'mirror',mesh:m,reflection,mirror,x:px,z:pz,t:6+Math.random()*8};
+  C.fx.push(effect);return effect;
 }
 
 /* ---------- 階段室 ---------- */
@@ -1518,6 +1534,13 @@ export function buildFloor(scene, floorDef, opt) {
     pivot.position.set(dx - D.DOOR_W / 2, 0, D.CORR_Z0 - 0.04);
     mesh.position.set(D.DOOR_W / 2, D.DOOR_H / 2, 0);
     pivot.add(mesh);
+    // The apartment number belongs only on the outside.
+    const inner=plane(D.DOOR_W,D.DOOR_H,mats.steel);
+    inner.rotation.y=Math.PI;inner.position.z=-.036;mesh.add(inner);
+    const handle=box(.14,.032,.052,mats.darksteel);
+    handle.position.set(.325,-.03,-.072);mesh.add(handle);
+    const flap=box(.33,.11,.055,mats.darksteel);
+    flap.position.set(0,-.39,-.06);mesh.add(flap);
     g.add(pivot);
 
     const dcol = col.add(dx - D.DOOR_W / 2, D.CORR_Z0 - 0.1, dx + D.DOOR_W / 2, D.CORR_Z0 + 0.06, "door");
@@ -1539,19 +1562,32 @@ export function buildFloor(scene, floorDef, opt) {
     // 階へ着いた瞬間は全戸を閉め、扉の変化は歩き始めてから怪異として見せる。
 
     if (canEnter) {
-      // 中身は、扉を開けたときにはじめて組み立てます（開けない部屋のぶんは作りません）
+      // 近くの一戸を先に準備し、開扉時に登録する。
       const useUnit = forced ? { no: 404, enter: true, memo: "m5" } : u;
       const room = ROOMS[useUnit.no] || ROOMS[u.no] || { kind: "kitchen", floor: "tatami" };
       rec.room = room;
-      rec.build = () => {
-        if (rec.built) return;
-        rec.built = true;
-        const interior=new THREE.Group();
+      // Geometry can be prepared before opening. Keep all gameplay state private until entry.
+      let pending;
+      rec.prepare=()=>{
+        if(rec.built || pending)return;
+        const interior=new THREE.Group(), walls=new Colliders(), actions=[], effects=[];
+        const bounds=buildUnit(interior,walls,actions,useUnit,dx,mats,room,effects);
+        for(const effect of effects)effect.unit=rec;
+        pending={walls,actions,effects,bounds};
+        interior.visible=false;
         rec.interior=interior;
         g.add(interior);
-        const first=fx.length;
-        rec.unitBounds = buildUnit(interior, col, inter, useUnit, dx, mats, room, fx);
-        for(let i=first;i<fx.length;i++)fx[i].unit=rec;
+      };
+      rec.build=()=>{
+        if(rec.built)return;
+        rec.prepare();
+        col.list.push(...pending.walls.list);
+        inter.push(...pending.actions);
+        fx.push(...pending.effects);
+        rec.unitBounds=pending.bounds;
+        pending=null;
+        rec.built=true;
+        rec.interior.visible=true;
       };
     }
   });

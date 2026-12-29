@@ -2,7 +2,9 @@ import {softMaterial,seam} from './furnishing-detail.js';
 import {agedPaint} from './material-detail.js';
 import * as THREE from '../lib/three.module.js';
 const caches=new WeakMap();
+const fabrics=new Map();
 function fabricTexture(kind){
+ if(fabrics.has(kind))return fabrics.get(kind);
  const c=document.createElement('canvas');c.width=c.height=512;const g=c.getContext('2d');
  if(kind==='tatami'){
   g.fillStyle='#8b8962';g.fillRect(0,0,512,512);
@@ -23,7 +25,7 @@ function fabricTexture(kind){
   for(let y=30;y<512;y+=80)for(let x=30;x<512;x+=80){g.fillStyle='#617766';g.beginPath();g.ellipse(x+9,y+8,11,4,.6,0,Math.PI*2);g.fill();g.fillStyle='#727590';for(let i=0;i<5;i++){g.beginPath();g.ellipse(x+Math.cos(i*1.256)*5,y+Math.sin(i*1.256)*5,5,3,i*1.256,0,Math.PI*2);g.fill();}g.fillStyle='#c0a773';g.fillRect(x-2,y-2,4,4);}
  }
  for(let i=0;i<24000;i++){const x=(i*73)%512,y=(i*131+Math.floor(i/512)*17)%512;g.fillStyle=i%2?'#ffffff09':'#0000000c';g.fillRect(x,y,1,1);}
- const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;return t;
+ const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;fabrics.set(kind,t);return t;
 }
 export function roomStyle(mats,room){
  const kind=['tv','office','dolls','child'].includes(room.kind)?'western':room.floor==='tatami'?'japanese':'utility';
@@ -67,14 +69,14 @@ export function sofa(g,w,d,m){
 export function styledTable(C,x,z){
  const g=new THREE.Group();g.position.set(x,0,z);C.g.add(g);g.name=C.mats.style==='japanese'?'kotatsu':'coffee-table';
  const m=C.mats,jp=m.style==='japanese',h=.36;
- for(const xx of [-.35,.35])for(const zz of [-.29,.29])part(g,.06,h-.04,.06,m.darkwood,xx,(h-.04)/2,zz);
+ for(const xx of [-.35,.35])for(const zz of [-.29,.29])part(g,.06,h-.026,.06,m.darkwood,xx,(h-.026)/2,zz);
  if(jp){const geo=new THREE.PlaneGeometry(1.02,1.02,22,22);geo.rotateX(-Math.PI/2);const a=geo.attributes.position;for(let i=0;i<a.count;i++){const xx=a.getX(i),zz=a.getZ(i),edge=Math.max(Math.abs(xx)/.42,Math.abs(zz)/.35),t=Math.max(0,Math.min(1,(edge-1)/.45));a.setY(i,.31-t*.26+.012*Math.sin(xx*37+zz*17)*t);}geo.computeVertexNormals();g.add(new THREE.Mesh(geo,m.cloth));}
  part(g,.91,.055,.78,m.wood,0,h,0);
  if(!jp){const cloth=new THREE.Mesh(new THREE.PlaneGeometry(.85,.72),m.flowerCloth);cloth.rotation.x=-Math.PI/2;cloth.position.y=h+.029;g.add(cloth);}
  const cup=new THREE.Mesh(new THREE.CylinderGeometry(.038,.03,.07,16),m.porcelain);cup.position.set(.27,h+.064,-.20);g.add(cup);const tea=new THREE.Mesh(new THREE.CircleGeometry(.031,16),m.darkwood);tea.rotation.x=-Math.PI/2;tea.position.set(.27,h+.10,-.20);g.add(tea);
  // Retain the original table's collision footprint and clear passage around it.
  C.blk(x-.52,z-.52,x+.52,z+.52);
- if(jp){for(const side of [-1,1]){const cx=x+side*.87,cz=z;const a=cx-.25,b=cx+.25,c=cz-.25,e=cz+.25;if(a<C.x0+.1||b>C.x1-.1||c<C.z1+.1||e>C.zMid-.1)continue;if(C.col.list.some(o=>a<o.x1&&b>o.x0&&c<o.z1&&e>o.z0))continue;const cushion=soft(C.g,.47,.085,.47,m.cushionCover,cx,.07,cz);cushion.rotation.y=side*.13;}}
+ if(jp){for(const side of [-1,1]){const cx=x+side*.87,cz=z;const a=cx-.25,b=cx+.25,c=cz-.25,e=cz+.25;if(a<C.x0+.1||b>C.x1-.1||c<C.z1+.1||e>C.zMid-.1)continue;if(C.col.list.some(o=>a<o.x1&&b>o.x0&&c<o.z1&&e>o.z0))continue;const cushion=soft(C.g,.47,.085,.47,m.cushionCover,cx,.047,cz);cushion.rotation.y=side*.13;}}
 }
 export function deskChair(C,x,z){
  const r=.24;if(x-r<C.x0+.12||x+r>C.x1-.12||z-r<C.z1+.12||z+r>C.zMid-.12)return;

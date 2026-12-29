@@ -308,6 +308,7 @@ export class Game {
 
     // 事件の時計
     this.floorTime = 0;
+    if(!this.versus?.on && !this.state.flags.hasNotebook)this._prepareNearby(this.floor,this.player.pos);
     this.eventsDone = new Set();
     this.apparT = 8 + Math.random() * 12;
     this.apparCooldown = 10 + Math.random() * 10;
@@ -332,6 +333,59 @@ export class Game {
     if (introText) this.ui.say(introText);
     if (lapDef && lapDef.say) this.ui.say(lapDef.say);
     if (def.stairHint && this._stairBlocked()) this.ui.say(def.stairHint);
+  }
+
+  _warmInterior(f,door) {
+    // Stage uploads independently of simulation and stop if the player moves on.
+    const renderer=this.renderer, room=door.interior;
+    const maps=new Set();
+    room.traverse(o=>{
+      const m=o.material;
+      if(m?.map)maps.add(m.map);
+      if(m?.normalMap)maps.add(m.normalMap);
+    });
+    const queue=[...maps];
+    let shaders=true;
+    const schedule=()=>window.requestIdleCallback
+      ? requestIdleCallback(work,{timeout:120})
+      : setTimeout(work,24);
+    const work=()=>{
+      if(f!==this.floor || door.built || this.versus?.on || this.state.flags.hasNotebook)return;
+      if(shaders){
+        shaders=false;
+        renderer.compile(room,this.camera,this.scene);
+      }else{
+        const start=performance.now();
+        while(queue.length){
+          const map=queue.shift();
+          if(map.image?.width && map.image.height)renderer.initTexture(map);
+          if(performance.now()-start>=3)break;
+        }
+      }
+      if(queue.length)schedule();
+    };
+    schedule();
+  }
+
+  _prepareNearby(f,pos) {
+    if(this._pendingRoom || pos.z<0 || pos.x<0)return;
+    let next=null, best=5;
+    for(const d of f.doors){
+      if(!d.prepare || d.built || d.interior)continue;
+      const distance=Math.abs(d.dx-pos.x);
+      if(distance<best){best=distance;next=d;}
+    }
+    if(!next)return;
+    this._pendingRoom=next;
+    const prepare=()=>{
+      this._pendingRoom=null;
+      if(f!==this.floor || next.built || this.versus?.on || this.state.flags.hasNotebook ||
+         Math.abs(pos.x-next.dx)>5 || pos.z<0)return;
+      next.prepare();
+      this._warmInterior(f,next);
+    };
+    if(window.requestIdleCallback)requestIdleCallback(prepare,{timeout:240});
+    else setTimeout(prepare,32);
   }
 
   _ensureEmergencyBattery() {
@@ -388,12 +442,13 @@ export class Game {
     const rec = this.versus?.on ? null : this._insideUnit();
     // Keep the whole interior through the swing and while crossing the threshold.
     for(const door of f.doors){
-      if(!door.interior)continue;
+      if(!door.built)continue;
       const atDoor=Math.abs(p.pos.x-door.dx)<.8&&p.pos.z<.18;
       door.interior.visible=door===rec||atDoor||(!rec&&(door.open||Math.abs(door.pivot.rotation.y)>.001));
     }
     p.inUnit = Boolean(rec);
     this.roomVisibility.intensity += ((rec ? 1.55 : 0) - this.roomVisibility.intensity) * Math.min(1, dt * 5);
+    if(!rec && !this.versus?.on && !this.state.flags.hasNotebook)this._prepareNearby(f,p.pos);
     this._ensureEmergencyBattery();
     if (rec !== this.curRoom) {
       if (this.curRoom) this._roomExit();
@@ -697,7 +752,9 @@ export class Game {
       const facing = dist < 0.01 ? 1 : (dx / dist) * fwd.x + (dz / dist) * fwd.z;
 
       if (f.kind === "mirror") {
-        if(f.unit && !f.unit.interior.visible)continue;
+        if(f.unit && f.unit!==this.curRoom)continue;
+        // A closed partition blocks the mirror on the hall side only.
+        if(f.wetDoor && !f.wetDoor.open && p.x>f.wetDoor.pivot.position.x)continue;
         if(!this.mirrorFigures && (dist>5.5 || facing<.3))continue;
         if (!this.mirrorFigures) {
           this.mirrorFigures = new MirrorFigures(this.renderer, B.buildEntity(),true);
@@ -770,9 +827,7 @@ export class Game {
           f.sway *= Math.pow(0.55, dt);
           const a = Math.sin(performance.now() * 0.006) * 0.28 * f.sway;
           f.mesh.rotation.z = a;
-          f.knob.rotation.z = a;
-          f.mesh.position.x = f.x + 0.16 + Math.sin(a) * 0.3;
-          f.knob.position.x = f.x + 0.16 + Math.sin(a) * 0.62;
+          // The pull and cord share a hinge on the light fixture.
         }
       } else if (f.kind === "water") {
         // 近づくと、音が止まる
@@ -913,7 +968,7 @@ export class Game {
         this.ui.sayNow(d.no === 404 ? "……四〇四号室。名前の札が、無い。" : "鍵がかかっている。人の気配もない。");
         return;
       }
-      // 中身は、開けたときにはじめて組み立てます
+      // 準備済みの部屋を有効化。先に開けた場合はここで生成する。
       if (!d.built && d.build) {
         const firstNew = this.floor.inter.length;
         d.build();
