@@ -419,8 +419,8 @@ $("codeIn").addEventListener("input", () => {
 /* ---------------- 起動 ---------------- */
 
 (async function boot() {
+  if(!navigator.connection?.saveData)$("titleEnter").addEventListener("click",()=>{import("./game.js").catch(()=>{});},{once:true});
   await showTitleScreen();
-  if(!navigator.connection?.saveData)import("./game.js").catch(()=>{});
   showFields();
   gate.classList.add("show");
   $("gTitle").textContent = TITLE;

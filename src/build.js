@@ -59,7 +59,6 @@ function generatedTexture(path, rx = 1, ry = 1) {
   tex.repeat.set(rx, ry);
   return tex;
 }
-const dresserAtlas=generatedTexture('./assets/generated/dresser-walnut-v1-lite.webp');
 const bathAtlas = generatedTexture('./assets/generated/bath-porcelain-tile-v1-lite.webp');
 function bathTexture(tile=false,floor=false){const t=bathAtlas.clone();t.repeat.set(.494,tile&&floor?.49:.99);t.offset.set(tile?.502:.002,.004);return t;}
 const entityAtlas = generatedTexture("./assets/entity-red-atlas-lite.webp");
@@ -1189,7 +1188,7 @@ function addGhost(C, mirror, px, py, pz, ry, w, h) {
   const m = new THREE.Mesh(geometry,mat);m.userData.mirrorOverlay=true;
   m.position.copy(mirror.position); m.position.x+=Math.sin(ry)*.012; m.position.z+=Math.cos(ry)*.012;
   m.rotation.y=ry||0; C.g.add(m);
-  const reflection = new THREE.Mesh(geometry.clone(),mat.clone()); reflection.material.opacity=.82;reflection.userData.mirrorOverlay=true;
+  const reflection = new THREE.Mesh(geometry.clone(),mat.clone()); reflection.visible=false;reflection.material.opacity=.82;reflection.userData.mirrorOverlay=true;
   reflection.position.copy(m.position); reflection.rotation.copy(m.rotation); C.g.add(reflection);
   C.fx.push({kind:'mirror',mesh:m,reflection,mirror,x:px,z:pz,t:6+Math.random()*8});
 }
@@ -1371,7 +1370,7 @@ export function buildFloor(scene, floorDef, opt) {
     // 写実素材は室内だけに使い、廊下の既存の読みやすさと軽さは保つ。
     paper: lam({ map: generatedWall, color: 0xc1b6a3 }),
     tatami: lam({ map: generatedTatami, color: 0xb3ad91 }),
-    tile: lam({ map: TX.tileWall(2, 2) }),
+    get tile(){const material=lam({ map: TX.tileWall(2, 2) });Object.defineProperty(this,"tile",{value:material,enumerable:true,configurable:true,writable:true});return material;},
     wood: lam({ map: interiorTexture(2, 0), color: 0xb8a590 }),
     fusuma: lam({ map: generatedWall, color: 0xc1b6a3 }),
     notebook: lam({ color: 0x2e3d5c }),
@@ -1379,7 +1378,7 @@ export function buildFloor(scene, floorDef, opt) {
     blackhole: new THREE.MeshBasicMaterial({ color: 0x000000 }),
 
     /* --- 部屋ごとの家財 --- */
-    wood_floor: lam({ map: TX.flooring(3, 3) }),
+    get wood_floor(){const material=lam({ map: TX.flooring(3, 3) });Object.defineProperty(this,"wood_floor",{value:material,enumerable:true,configurable:true,writable:true});return material;},
     bare_floor: lam({ map: TX.floorStair(2, 2), color: 0x8a8a86 }),
     darkwood: lam({ map: interiorTexture(2, 0), color: 0x776655 }),
     gold: lam({ color: 0x6b5a2a }),
@@ -1392,7 +1391,7 @@ export function buildFloor(scene, floorDef, opt) {
     candleWax: lam({ color: 0xc8b895 }),
     candleFlame: new THREE.MeshBasicMaterial({ color: 0xb56d30 }),
     incense: lam({ color: 0x2d1b15 }),
-    portrait: lam({ map: TX.portrait() }),
+    get portrait(){const material=lam({ map: TX.portrait() });Object.defineProperty(this,"portrait",{value:material,enumerable:true,configurable:true,writable:true});return material;},
     cushion: lam({ color: 0x5a3f42 }),
     cardboard: lam({ map: interiorTexture(1, 1), color: 0xb39a78 }),
     appliance: lam({ map: interiorTexture(1, 0), color: 0xb3aea0 }),
@@ -1400,17 +1399,16 @@ export function buildFloor(scene, floorDef, opt) {
     fridgeInside: new THREE.MeshBasicMaterial({ color: 0xb8d4d0 }),
     satchel: lam({ color: 0x7a2028 }),
     scar: lam({ color: 0x2a2018 }),
-    scribble: lam({ map: TX.scribble(), transparent: true }),
+    get scribble(){const material=lam({ map: TX.scribble(), transparent: true });Object.defineProperty(this,"scribble",{value:material,enumerable:true,configurable:true,writable:true});return material;},
     stain: new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.30, depthWrite: false }),
     stainDark: new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.55, depthWrite: false }),
     bag: new THREE.MeshStandardMaterial({ color: 0x151a19, roughness: .48, metalness: 0, bumpMap:plasticGrain(), bumpScale:.0015 }),
     porcelain: ceramic(bathTexture()),
     kitchenSteel: lam({ map: interiorTexture(0, 1), color: 0xb2b0aa }),
-    mirror: new THREE.MeshBasicMaterial({ map: TX.mirrorGlass(), color: 0xa5b6bd }),
-    mirrorSmear: new THREE.MeshBasicMaterial({ map: TX.mirrorSmear(), transparent: true, depthWrite: false }),
+    get mirror(){const material=new THREE.MeshBasicMaterial({ map: TX.mirrorGlass(), color: 0xa5b6bd });Object.defineProperty(this,"mirror",{value:material,enumerable:true,configurable:true,writable:true});return material;},
     shade: lam({ color: 0xcdc6b2 }),
     cord: lam({ color: 0xb8b2a2 }),
-    calendar: lam({ map: TX.calendar() }),
+    get calendar(){const material=lam({ map: TX.calendar() });Object.defineProperty(this,"calendar",{value:material,enumerable:true,configurable:true,writable:true});return material;},
     plate: lam({ color: 0xd8d4c8 }),
     frame: lam({ color: 0x5a4530 }),
     generatedWindow: new THREE.MeshBasicMaterial({ map: generatedWindow }),
@@ -1429,13 +1427,12 @@ export function buildFloor(scene, floorDef, opt) {
     roomLight: new THREE.MeshBasicMaterial({ map: wetAreaTexture(1, 1), color: 0xc1b798 }),
     rustedSteel: lam({ color: 0x4d4b46 }),
     drain: lam({ color: 0x242729 }),
-    wetHair: new THREE.MeshBasicMaterial({ map: TX.wetHairDecal(), transparent: true, depthWrite: false, side: THREE.DoubleSide }),
-    damp: new THREE.MeshBasicMaterial({ map: TX.dampStain(), transparent: true, opacity: 0.74, depthWrite: false }),
+    get damp(){const material=new THREE.MeshBasicMaterial({ map: TX.dampStain(), transparent: true, opacity: 0.74, depthWrite: false });Object.defineProperty(this,"damp",{value:material,enumerable:true,configurable:true,writable:true});return material;},
     driedStem: lam({ color: 0x4a4230 }),
     eye: new THREE.MeshBasicMaterial({ color: 0xd8dcc8 }),
     plush: lam({ color: 0x8d6f52 }),
-    tvScreen: new THREE.MeshBasicMaterial({ map: TX.tvStatic() }),
-    notice: lam({ map: TX.poster(["住民各位", "夜間の物音について", "心当たりのある方は", "管理人室まで"]) }),
+    get tvScreen(){const material=new THREE.MeshBasicMaterial({ map: TX.tvStatic() });Object.defineProperty(this,"tvScreen",{value:material,enumerable:true,configurable:true,writable:true});return material;},
+    get notice(){const material=lam({ map: TX.poster(["住民各位", "夜間の物音について", "心当たりのある方は", "管理人室まで"]) });Object.defineProperty(this,"notice",{value:material,enumerable:true,configurable:true,writable:true});return material;},
     envelope: lam({ color: 0xd8d2c0 }),
     letterPaper: lam({ color: 0xe6dfcc }),
     ink: new THREE.MeshBasicMaterial({ color: 0x39352f }),
@@ -1549,7 +1546,12 @@ export function buildFloor(scene, floorDef, opt) {
       rec.build = () => {
         if (rec.built) return;
         rec.built = true;
-        rec.unitBounds = buildUnit(g, col, inter, useUnit, dx, mats, room, fx);
+        const interior=new THREE.Group();
+        rec.interior=interior;
+        g.add(interior);
+        const first=fx.length;
+        rec.unitBounds = buildUnit(interior, col, inter, useUnit, dx, mats, room, fx);
+        for(let i=first;i<fx.length;i++)fx[i].unit=rec;
       };
     }
   });

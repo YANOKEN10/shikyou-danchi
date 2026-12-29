@@ -1,7 +1,8 @@
 import * as T from '../lib/three.module.js';
 // Planar reflection uses the actual room and a reflected camera, not a fixed backdrop.
 export function mirrorSurface(mirror){
- const target=new T.WebGLRenderTarget(384,512,{depthBuffer:true});
+ const width=mirror.geometry.parameters.height>1.2?320:192;
+ const target=new T.WebGLRenderTarget(width,width*1.5,{depthBuffer:true});
  const matrix=new T.Matrix4();
  const mat=new T.ShaderMaterial({uniforms:{reflection:{value:target.texture},projection:{value:matrix}},vertexShader:'uniform mat4 projection; varying vec4 projected; varying vec2 surfaceUV; void main(){surfaceUV=uv; projected=projection*vec4(position,1.0); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',fragmentShader:`uniform sampler2D reflection; varying vec4 projected; varying vec2 surfaceUV;
  void main(){vec3 c=texture2DProj(reflection,projected).rgb;float edge=min(min(surfaceUV.x,1.-surfaceUV.x),min(surfaceUV.y,1.-surfaceUV.y));float tarnish=1.-smoothstep(0.,.055,edge);c*=vec3(.86,.91,.88)*(1.-tarnish*.48);gl_FragColor=vec4(c,1.);

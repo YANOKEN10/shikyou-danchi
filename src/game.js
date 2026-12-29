@@ -108,7 +108,7 @@ export class Game {
       antialias: this.quality === "high",
       powerPreference: "high-performance",
     });
-    r.setPixelRatio(Math.min(devicePixelRatio || 1, this.quality === "high" ? 1.75 : 1.25));
+    r.setPixelRatio(Math.min(devicePixelRatio || 1, this.quality === "high" ? Math.min(1.5,Math.sqrt(2304000 / (innerWidth*innerHeight))) : 1));
     r.outputColorSpace = THREE.SRGBColorSpace;
     r.toneMapping = THREE.ACESFilmicToneMapping;
     r.toneMappingExposure = 1.05;
@@ -155,6 +155,7 @@ export class Game {
 
   _resize() {
     const w = innerWidth, h = innerHeight;
+    this.viewWidth=w; this.viewHeight=h;
     this.renderer.setSize(w, h, false);
     const aspect = w / h;
     this.camera.aspect = aspect;
@@ -186,7 +187,7 @@ export class Game {
 
     await this.ui.fade(1, 0.01);
     await this.loadFloor(this.state.floor, this.state.lap, true);
-    await this.ui.fade(0, 1.6);
+    await this.ui.fade(0, .38);
 
     if (!this.state.flags.opened) {
       this.state.flags.opened = true;
@@ -359,8 +360,7 @@ export class Game {
     requestAnimationFrame(() => this._loop());
 
     // 画面の大きさが変わったのに resize が来なかったとき（裏で開かれていた等）の保険
-    if (this.canvas.width !== Math.round(innerWidth * this.renderer.getPixelRatio()) ||
-        this.canvas.height !== Math.round(innerHeight * this.renderer.getPixelRatio())) {
+    if (innerWidth !== this.viewWidth || innerHeight !== this.viewHeight) {
       if (innerWidth > 0 && innerHeight > 0) this._resize();
     }
 
@@ -386,6 +386,12 @@ export class Game {
 
     // 住戸の出入り
     const rec = this.versus?.on ? null : this._insideUnit();
+    // Keep the whole interior through the swing and while crossing the threshold.
+    for(const door of f.doors){
+      if(!door.interior)continue;
+      const atDoor=Math.abs(p.pos.x-door.dx)<.8&&p.pos.z<.18;
+      door.interior.visible=door===rec||atDoor||(!rec&&(door.open||Math.abs(door.pivot.rotation.y)>.001));
+    }
     p.inUnit = Boolean(rec);
     this.roomVisibility.intensity += ((rec ? 1.55 : 0) - this.roomVisibility.intensity) * Math.min(1, dt * 5);
     this._ensureEmergencyBattery();
@@ -691,7 +697,11 @@ export class Game {
       const facing = dist < 0.01 ? 1 : (dx / dist) * fwd.x + (dz / dist) * fwd.z;
 
       if (f.kind === "mirror") {
-        if (!this.mirrorFigures) this.mirrorFigures = new MirrorFigures(this.renderer, B.buildEntity());
+        if(f.unit && !f.unit.interior.visible)continue;
+        if(!this.mirrorFigures && (dist>5.5 || facing<.3))continue;
+        if (!this.mirrorFigures) {
+          this.mirrorFigures = new MirrorFigures(this.renderer, B.buildEntity(),true);
+        }
         if (this._mirrorFrame == null || this.state.seconds - this._mirrorFrame > .12) { this.mirrorFigures.render(this.state.seconds); this._mirrorFrame = this.state.seconds; }
         this.mirrorFigures.apply(f, this.player, this.scene, this.camera);
         // 見ているあいだに、うしろへ何かが立つ
@@ -701,7 +711,7 @@ export class Game {
           // 専用画像の目と口が曇りに負けない濃さまで出し、見間違いでは済まない一瞬にする。
           f.mesh.material.opacity = Math.sin(Math.PI * k) * 0.9;
           if (f.ph >= 1) { f.ph = 0; f.mesh.material.opacity = 0; }
-        } else if (dist < 5 && facing > 0.55 && this.player.inUnit) {
+        } else if ((!f.unit || f.unit===this.curRoom) && dist < 5 && facing > 0.55 && this.player.inUnit) {
           f.t -= dt;
           if (f.t <= 0) {
             f.ph = 0.0001;

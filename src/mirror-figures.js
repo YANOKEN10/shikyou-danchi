@@ -5,7 +5,8 @@ import * as THREE from '../lib/three.module.js';
 // Gameplay reflects the actual room; portrait targets are a standalone preview fallback.
 // Reflection geometry and occlusion use the game camera and world coordinates.
 export class MirrorFigures {
-  constructor(renderer, ghost) {
+  constructor(renderer, ghost, usingWorld=false) {
+    this.usingWorld=usingWorld;
     this.renderer = renderer;
     this.scene = new THREE.Scene();
     this.scene.add(new THREE.HemisphereLight(0xd7e3e9, 0x49423b, 2.4));
@@ -13,10 +14,10 @@ export class MirrorFigures {
     this.camera = new THREE.OrthographicCamera(-.7,.7,2.12,-.08,.1,15);
     this.camera.position.set(0,0,5); this.camera.lookAt(0,0,0);
     this.worldPlayer=cc0Person();
-    this.player=cc0Person();this.scene.add(this.player);
+    if(!usingWorld){this.player=cc0Person();this.scene.add(this.player);}
     this.ghost=ghost;this.scene.add(ghost);ghost.traverse(o=>o.layers.set(0));
     ghost.userData.cc0Head?.userData.ready.then(()=>ghost.traverse(o=>o.layers.set(0)));
-    this.targets = [0,1].map(()=>new THREE.WebGLRenderTarget(384,600));
+    this.targets = usingWorld ? [] : [0,1].map(()=>new THREE.WebGLRenderTarget(384,600));
   }
   render(time=0) {
     this.worldPlayer.userData.head.userData.animate?.(time);
@@ -31,16 +32,20 @@ export class MirrorFigures {
   }
   apply(f,player,world,camera) {
     if(!f.reflection) return;
-    if(!f.reflection.material.map){f.reflection.material.map=this.targets[0].texture;f.mesh.material.map=this.targets[1].texture;
+    if(this.targets.length&&!f.reflection.material.map){f.reflection.material.map=this.targets[0].texture;f.mesh.material.map=this.targets[1].texture;
       f.reflection.material.needsUpdate=f.mesh.material.needsUpdate=true;}
     if(world&&camera){
       this.usingWorld=true;
       f.reflection.visible=false;f.mesh.visible=false;
+      const distance=Math.hypot(player.pos.x-f.x,player.pos.z-f.z);
+      if(distance>=5.5)return;
+      const direction=camera.getWorldDirection(new THREE.Vector3());
+      if(direction.dot(f.mirror.getWorldPosition(new THREE.Vector3()).sub(camera.position).normalize())<=.45)return;
       f.surface ||= mirrorSurface(f.mirror);
       const ghostVisible=f.mesh.material.opacity>.25;
       if(f.surface.ghostVisible!==ghostVisible)f.surface.last=-Infinity;
-      const now=performance.now(),distance=Math.hypot(player.pos.x-f.x,player.pos.z-f.z);
-      if(distance<5.5&&camera.getWorldDirection(new THREE.Vector3()).dot(f.mirror.getWorldPosition(new THREE.Vector3()).sub(camera.position).normalize())>.45&&now-f.surface.last>150){if(reflectRoom(f.surface,f.mirror,world,camera,this.renderer,ghostVisible?this.ghost:this.worldPlayer,player)){f.surface.last=now;f.surface.ghostVisible=ghostVisible;}}
+      const now=performance.now();
+      if(now-f.surface.last>(distance>3?300:150)){if(reflectRoom(f.surface,f.mirror,world,camera,this.renderer,ghostVisible?this.ghost:this.worldPlayer,player)){f.surface.last=now;f.surface.ghostVisible=ghostVisible;}}
       return;
     }
     const angle=f.mesh.rotation.y, dx=player.pos.x-f.x,dz=player.pos.z-f.z;

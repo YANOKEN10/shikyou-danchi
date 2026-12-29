@@ -28,7 +28,7 @@ function fabricTexture(kind){
 export function roomStyle(mats,room){
  const kind=['tv','office','dolls','child'].includes(room.kind)?'western':room.floor==='tatami'?'japanese':'utility';
  let cache=caches.get(mats);if(!cache){cache={};caches.set(mats,cache);}if(cache[kind])return cache[kind];
- const m={...mats};for(const key of ['paper','fusuma','wood','darkwood','wood_floor','tatami','entryFloor'])m[key]=mats[key].clone();
+ const m=Object.create(mats);for(const key of ['paper','fusuma','wood','darkwood','wood_floor','tatami','entryFloor'])m[key]=mats[key].clone();
  m.paper.color.set(kind==='japanese'?0xad9776:kind==='western'?0x849184:0x889798);m.fusuma.color.copy(m.paper.color);
  m.wood.color.set(kind==='utility'?0x829e94:0xa18a6e);m.darkwood.color.set(0x655449);
  const tile=fabricTexture('tile');tile.repeat.set(4,3);m.entryFloor=new THREE.MeshLambertMaterial({map:tile});
