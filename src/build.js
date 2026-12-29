@@ -52,15 +52,37 @@ function lam(opt) { return new THREE.MeshLambertMaterial(opt); }
 
 // 生成画像は一度だけ読み込み、階を移るたびに同じ大きな画像を再取得しないようにする。
 const generatedLoader = new THREE.TextureLoader();
+const pendingViews=new WeakMap();
+function atlasView(atlas){
+  const view=atlas.clone();
+  pendingViews.get(atlas)?.add(view);
+  return view;
+}
 function generatedTexture(path, rx = 1, ry = 1) {
-  const tex = generatedLoader.load(path);
+  // Supply a small neutral surface until the image arrives, including atlas views.
+  const base=document.createElement('canvas');
+  base.width=base.height=2;
+  const ctx=base.getContext('2d');
+  ctx.fillStyle=path.includes('window')?'#15202a':path.includes('wall-plaster')?'#d0c6b6':
+    path.includes('interior-decay')?'#876b51':path.includes('entity-red')?'#691820':'#98938a';
+  ctx.fillRect(0,0,2,2);
+  const tex=new THREE.Texture(base);
+  tex.needsUpdate=true;
+  const pending=new Set([tex]);
+  pendingViews.set(tex,pending);
+  generatedLoader.load(path,loaded=>{
+    tex.image=loaded.image;
+    for(const view of pending)view.needsUpdate=true;
+    pending.clear();
+    pendingViews.delete(tex);
+  },undefined,()=>{pending.clear();pendingViews.delete(tex);});
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(rx, ry);
   return tex;
 }
 const bathAtlas = generatedTexture('./assets/generated/bath-porcelain-tile-v1-lite.webp');
-function bathTexture(tile=false,floor=false){const t=bathAtlas.clone();t.repeat.set(.494,tile&&floor?.49:.99);t.offset.set(tile?.502:.002,.004);return t;}
+function bathTexture(tile=false,floor=false){const t=atlasView(bathAtlas);t.repeat.set(.494,tile&&floor?.49:.99);t.offset.set(tile?.502:.002,.004);return t;}
 const entityAtlas = generatedTexture("./assets/entity-red-atlas-lite.webp");
 const generatedWall = generatedTexture("./assets/generated/wall-plaster-v2-lite.webp", 2, 1);
 const generatedTatami = generatedTexture("./assets/generated/tatami-aged.webp", 2, 2);
@@ -75,7 +97,7 @@ const fridgeDoorInside = generatedTexture("./assets/generated/fridge-door-inside
 
 // 一枚の生成画像を六つの素材へ切り分け、通信量を増やさず家具ごとの質感を変える。
 function interiorTexture(col, row) {
-  const tex = interiorAtlas.clone();
+  const tex = atlasView(interiorAtlas);
   tex.needsUpdate = true;
   tex.repeat.set(1 / 3, 1 / 2);
   // Three.js の画像原点は下なので、row=0 を画像の上段として反転する。
@@ -88,7 +110,7 @@ function interiorTexture(col, row) {
 
 // 水回り専用の四区画素材。共通画像から切り出して床・戸・照明の年代感を揃える。
 function wetAreaTexture(col, row) {
-  const tex = wetAreaAtlas.clone();
+  const tex = atlasView(wetAreaAtlas);
   tex.needsUpdate = true;
   tex.repeat.set(1 / 2, 1 / 2);
   tex.offset.set(col / 2, row === 0 ? 1 / 2 : 0);
@@ -97,7 +119,7 @@ function wetAreaTexture(col, row) {
 
 // 台所床・水回り壁・トイレ床・浴室床を別面として切り出し、同じ模様が壁から床へ続く不自然さを防ぐ。
 function roomSurfaceTexture(col, row) {
-  const tex = roomSurfacesAtlas.clone();
+  const tex = atlasView(roomSurfacesAtlas);
   tex.needsUpdate = true;
   tex.repeat.set(1 / 2, 1 / 2);
   tex.offset.set(col / 2, row === 0 ? 1 / 2 : 0);
@@ -106,7 +128,7 @@ function roomSurfaceTexture(col, row) {
 
 // 仏壇は扉・金箔・位牌・敷物で材質が違うため、専用画像を四面に分けて立体の輪郭を読みやすくする。
 function butsudanTexture(col, row) {
-  const tex = butsudanAtlas.clone();
+  const tex = atlasView(butsudanAtlas);
   tex.needsUpdate = true;
   tex.repeat.set(1 / 2, 1 / 2);
   tex.offset.set(col / 2, row === 0 ? 1 / 2 : 0);
@@ -177,6 +199,19 @@ function unitMaterials(mats, room) {
   return f;
 }
 
+// Preserve UVs and material maps while varying indirect light across flat surfaces.
+function shadePlane(mesh,nx,ny,sample){
+  const {width,height}=mesh.geometry.parameters;
+  const geo=new THREE.PlaneGeometry(width,height,nx,ny);
+  const pos=geo.attributes.position,colors=new Float32Array(3*pos.count);
+  for(let i=0;i<pos.count;i++)colors.set(sample(pos.getX(i),pos.getY(i)),3*i);
+  geo.setAttribute('color',new THREE.BufferAttribute(colors,3));
+  mesh.geometry.dispose();
+  mesh.geometry=geo;
+  mesh.material=mesh.material.clone();
+  mesh.material.vertexColors=true;
+}
+
 function buildUnit(g, col, inter, unit, dx, mats, room, fx) {
   mats = roomStyle(mats, room);
   const z0 = -0.16, z1 = z0 - D.UNIT_D;
@@ -200,6 +235,12 @@ function buildUnit(g, col, inter, unit, dx, mats, room, fx) {
   const wallMat = room.floor === "bare" ? mats.tile : mats.paper;
   const mk = (w, rotY, px, pz) => {
     const m = plane(w, H, wallMat);
+    shadePlane(m,16,12,(u,v)=>{
+      const corner=Math.min(w/2-Math.abs(u),H/2-Math.abs(v));
+      const tone=1-.32*Math.exp(-corner*5);
+      const cool=rotY===0?0:Math.exp(-(D.UNIT_D/2-Math.sign(rotY)*u)*.8);
+      return [tone*(1-.12*cool),tone,tone*(1+.26*cool)];
+    });
     m.rotation.y = rotY;
     put(g, m, px, H / 2, pz);
   };
@@ -260,7 +301,7 @@ function buildUnit(g, col, inter, unit, dx, mats, room, fx) {
       const m = box(w, h, d, mat);
       m.position.set(px, py, pz);
       if (ry) m.rotation.y = ry;
-      g.add(m);
+      C.g.add(m);
       return m;
     },
     blk(ax, az, bx, bz) { col.add(ax, az, bx, bz, "prop"); },
@@ -269,7 +310,7 @@ function buildUnit(g, col, inter, unit, dx, mats, room, fx) {
       const m = plane(w, h, mat);
       m.position.set(px, py, pz);
       m.rotation.y = ry || 0;
-      g.add(m);
+      C.g.add(m);
       return m;
     },
   };
@@ -312,6 +353,21 @@ function buildUnit(g, col, inter, unit, dx, mats, room, fx) {
   }
 
   furnishHome(C);
+  // Bake soft contact shadows into the floor grid once. No extra shadow pass.
+  const props=col.list.filter(c=>c.tag==='prop');
+  for(const floor of [f1,f2]){
+    shadePlane(floor,40,28,(u,v)=>{
+      const x=dx+u,z=floor.position.z-v;
+      let dist=Math.min(x-x0,x1-x,z-z1,z0-z);
+      for(const c of props){
+        const dx=Math.max(0,c.x0-x,x-c.x1),dz=Math.max(0,c.z0-z,z-c.z1);
+        if(dx<dist&&dz<dist)dist=Math.min(dist,Math.sqrt(dx*dx+dz*dz));
+      }
+      const occlusion=1-.49*Math.exp(-dist*8);
+      const moon=Math.exp(-u*u*.67-(z-z1)*.68);
+      return [occlusion*(1-.07*moon),occlusion*(1+.10*moon),occlusion*(1+.34*moon)];
+    });
+  }
 
   // 部屋ごとの「調べる」
   if (room.detail) {
@@ -450,7 +506,17 @@ function commonWetArea(C) {
   };
   const toiletDoor=makeFront(split, front, "トイレ");
   const bathDoor=makeFront(back, split, "風呂");
+  C.g.wetDoors=[toiletDoor,bathDoor];
 
+  const outer=C.g;
+  const fixtures=door=>{
+    const group=new THREE.Group();
+    outer.add(group);
+    group.visible=false;
+    door.fixtures=group;
+    return group;
+  };
+  C.g=fixtures(toiletDoor);
   // Continuous ceramic shell curves over the rim and down inside the bowl.
   const toilet=new THREE.Group();toilet.name='toilet';toilet.position.set(left+.58,.065,z0-.88);toilet.rotation.y=-Math.PI/2;C.g.add(toilet);
   // Connect the tank to the back wall and fit a roll on the side partition.
@@ -481,6 +547,7 @@ function commonWetArea(C) {
   toiletStain.position.set(left + 0.6, 0.068, z0 - 0.92);
   C.g.add(toiletStain);
 
+  C.g=fixtures(bathDoor);
   const tubZ=z0-3.02,tubW=.9,tubD=.94,tubX=left+.55;
   tubShell(C.g,tubX,tubZ,mats.porcelain,mats.kitchenSteel);
   // 右側に約70cmの洗い場を残し、扉から奥まで直線で歩ける当たり判定にする。
@@ -488,6 +555,7 @@ function commonWetArea(C) {
 
   // 浴室の鏡は洗い場から正面に見える位置へ置き、見続けたときだけ人影を出す。
   addWetMirror(C, left + 0.035, 1.35, z0 - 2.35, Math.PI / 2, 0.62, 0.76, "風呂の鏡を覗く",bathDoor);
+  C.g=outer;
   // 右壁を共通の台所にし、部屋の種類にかかわらず流しと冷蔵庫を持たせる。
   // 冷蔵庫と流しの背面だけを古いタイルにし、居室の壁紙へ水汚れが唐突に続かないよう区切る。
   C.wall(3.35, 1.82, mats.kitchenWall, x1 - 0.025, 1.03, z0 - 1.82, -Math.PI / 2);
@@ -1211,14 +1279,31 @@ function addGhost(C, mirror, px, py, pz, ry, w, h) {
 
 /* ---------- 階段室 ---------- */
 
+function ageConcrete(mesh,offset){
+  const {width,height}=mesh.geometry.parameters;
+  const left=mesh.geometry.attributes.uv.getX(0),right=mesh.geometry.attributes.uv.getX(1);
+  shadePlane(mesh,Math.ceil(width*6),20,(u,v)=>{
+    const x=u+offset,y=v+height/2;
+    const damp=Math.exp(-y*3.7)*(.52+.21*Math.sin(7*x)+.1*Math.cos(x*16));
+    const streak=Math.pow(Math.max(0,Math.cos(x*4.6)),8)*Math.exp(-(height-y)*2.8);
+    const tone=1-damp-.24*streak;
+    return [tone*(1-.07*damp),tone,tone*(1-.29*damp)];
+  });
+  const uv=mesh.geometry.attributes.uv;
+  for(let i=0;i<uv.count;i++)uv.setX(i,left+(right-left)*uv.getX(i));
+}
+
 function buildStair(g, col, inter, floorDef, mats, canExit) {
   const { STAIR_X0: x0, STAIR_X1: x1, STAIR_Z0: z0, STAIR_Z1: z1 } = D;
   const H = 2.9;
   const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
 
-  const fl = plane(x1 - x0, z1 - z0, mats.fstair);
-  fl.rotation.x = -Math.PI / 2;
-  put(g, fl, cx, 0.01, cz);
+  // Leave an actual opening for the descending flight.
+  const landing=(a,b,c,d)=>{
+    const tile=plane(b-a,d-c,mats.fstair);
+    tile.rotation.x=-Math.PI/2;
+    put(g,tile,(a+b)/2,.01,(c+d)/2);
+  };
   // Fill the recess between the landing and the corridor, including the soffit.
   const depth=-x1, span=D.CORR_Z1;
   put(g,box(depth+.01,.08,span,mats.fstair),x1/2,-.03,span/2);
@@ -1232,6 +1317,7 @@ function buildStair(g, col, inter, floorDef, mats, canExit) {
 
   const mk = (w, rotY, px, pz) => {
     const m = plane(w, H, mats.wall);
+    ageConcrete(m,px+pz);
     m.rotation.y = rotY;
     put(g, m, px, H / 2, pz);
   };
@@ -1252,34 +1338,56 @@ function buildStair(g, col, inter, floorDef, mats, canExit) {
   const upZ0 = z0 + 0.05, upZ1 = upZ0 + 1.25;
   const dnZ1 = z1 - 0.05, dnZ0 = dnZ1 - 1.25;
 
+  if(floorDef.n>1){
+    landing(x0,x1,z0,dnZ0);
+    landing(x0,SX0,dnZ0,dnZ1);
+    landing(SX1,x1,dnZ0,dnZ1);
+    landing(x0,x1,dnZ1,z1);
+  }else landing(x0,x1,z0,z1);
+  const rail=(z,count,dir)=>{
+    const length=count*run,height=count*rise;
+    const bar=box(Math.hypot(length,height)+.04,.046,.046,mats.steel);
+    bar.rotation.z=-dir*Math.atan2(rise,run);
+    put(g,bar,SX1-length/2,.91+dir*height/2,z);
+    for(let i=0;i<=count;i+=2){
+      const y=dir*i*rise;
+      put(g,box(.037,.92,.037,mats.steel),SX1-i*run,y+.46,z);
+    }
+  };
+
   // 上りの段（-x へ向かって上がる）
   const steps = 8;
   for (let i = 0; i < steps; i++) {
     const y = rise * (i + 1);
     const x = SX1 - 0.15 - i * run;
     put(g, box(run, 0.05, upZ1 - upZ0, mats.fstair), x, y - 0.025, (upZ0 + upZ1) / 2);
-    put(g, box(0.05, rise, upZ1 - upZ0, mats.wall), x + run / 2, y - rise / 2, (upZ0 + upZ1) / 2);
+    put(g,box(run,y-.05,upZ1-upZ0,mats.wall),x,(y-.05)/2,(upZ0+upZ1)/2);
   }
-  col.add(SX0, upZ0 - 0.1, SX1, upZ1, "stair");
+  col.add(x0, upZ0 - 0.1, SX1, upZ1, "stair");
   // 段の脇の手すり
-  const upRail = box((SX1 - SX0) * 1.02, 0.05, 0.05, mats.steel);
-  upRail.rotation.z = Math.atan2(rise * steps, SX1 - SX0);
-  put(g, upRail, (SX0 + SX1) / 2, 0.95 + (rise * steps) / 2, upZ1 + 0.06);
+  rail(upZ1-.045,steps,1);
+  const topX=SX1-steps*run;
+  put(g,box(topX-x0,rise*steps,upZ1-upZ0,mats.wall),(topX+x0)/2,rise*steps/2,(upZ0+upZ1)/2);
 
   if (floorDef.n > 1) {
     // 二階以上だけに下降階段を作り、一階の下に存在しない空間を見せない。
-    const hole = plane(SX1 - SX0, dnZ1 - dnZ0, mats.blackhole);
-    hole.rotation.x = -Math.PI / 2;
-    put(g, hole, (SX0 + SX1) / 2, 0.015, (dnZ0 + dnZ1) / 2);
-    for (let i = 0; i < 4; i++) {
-      const y = -rise * i;
-      const x = SX1 - 0.15 - i * run;
-      put(g, box(run, 0.05, dnZ1 - dnZ0, mats.fstair), x, y - 0.025, (dnZ0 + dnZ1) / 2);
+    const width=dnZ1-dnZ0;
+    const hole=plane(SX1-SX0,width);
+    hole.rotation.x=-Math.PI/2;
+    put(g,hole,(SX0+SX1)/2,-steps*rise-.02,(dnZ0+dnZ1)/2);
+    for(const z of [dnZ0-.025,dnZ1+.025])
+      put(g,box(SX1-SX0,1.6,.05,mats.wall),(SX0+SX1)/2,-.79,z);
+    put(g,box(.05,1.6,width,mats.darksteel),SX0-.025,-.79,(dnZ0+dnZ1)/2);
+    for(let i=0;i<steps;i++){
+      const y=-rise*(i+1),x=SX1-(i+.5)*run;
+      put(g,box(run,.05,width,mats.fstair),x,y-.025,(dnZ0+dnZ1)/2);
+      put(g,box(.04,rise+.01,width,mats.wall),x+run/2,y+rise/2,(dnZ0+dnZ1)/2);
     }
-    col.add(SX0, dnZ0, SX1, dnZ1 + 0.1, "stair");
-    const dnRail = box((SX1 - SX0) * 1.02, 0.05, 0.05, mats.steel);
-    put(g, dnRail, (SX0 + SX1) / 2, 0.98, dnZ0 - 0.06);
-    put(g, box(0.05, 0.98, 0.05, mats.steel), SX1, 0.49, dnZ0 - 0.06);
+    // Guard the open side at landing height all the way to the bottom step.
+    put(g,box(SX1-SX0,.045,.045,mats.steel),(SX0+SX1)/2,.94,dnZ0-.024);
+    for(let i=0;i<=4;i++)
+      put(g,box(.035,.94,.035,mats.steel),SX0+(SX1-SX0)*i/4,.47,dnZ0-.024);
+    col.add(SX0,dnZ0,SX1,dnZ1+.1,"stair");
   } else {
     // 一階の下降階段の代わりに外扉を置き、帰還の目的地を見た目でも分かるようにする。
     const exitDoor = box(0.09, 2.08, 1.08, mats.darksteel);
@@ -1479,6 +1587,10 @@ export function buildFloor(scene, floorDef, opt) {
   const wallSeg = (xa, xb) => {
     if (xb - xa < 0.02) return;
     const m = plane(xb - xa, D.CEIL, mats.corr);
+    // Map each wall segment to its own length so concrete grain stays continuous.
+    const uv=m.geometry.attributes.uv;
+    for(let i=0;i<uv.count;i++)uv.setX(i,(xa+uv.getX(i)*(xb-xa))/LEN);
+    ageConcrete(m,xa);
     put(g, m, (xa + xb) / 2, D.CEIL / 2, D.CORR_Z0);
     col.add(xa, D.CORR_Z0 - 0.12, xb, D.CORR_Z0 + 0.06, "wall");
   };
@@ -1486,6 +1598,8 @@ export function buildFloor(scene, floorDef, opt) {
     wallSeg(cursor, dx - D.DOOR_W / 2);
     // 扉の上の垂れ壁
     const lin = plane(D.DOOR_W, D.CEIL - D.DOOR_H, mats.corr);
+    const uv=lin.geometry.attributes.uv;
+    for(let i=0;i<uv.count;i++)uv.setXY(i,(dx+(uv.getX(i)-.5)*D.DOOR_W)/LEN,1-(1-uv.getY(i))*(D.CEIL-D.DOOR_H)/D.CEIL);
     put(g, lin, dx, D.DOOR_H + (D.CEIL - D.DOOR_H) / 2, D.CORR_Z0);
     cursor = dx + D.DOOR_W / 2;
   });
@@ -1740,7 +1854,7 @@ export function buildEntity() {
 
   // Generated face and woven crimson cloth share one atlas; geometry remains fully articulated.
   const atlas = entityAtlas;
-  const fabric = atlas.clone();
+  const fabric = atlasView(atlas);
   fabric.repeat.set(0.496, 0.412); fabric.offset.set(0.502, 0.586);
   const cloth = new THREE.MeshStandardMaterial({map:fabric, color:0xb86666, roughness:0.91, side:THREE.DoubleSide});
   const clothDark = new THREE.MeshStandardMaterial({color:0x360609, roughness:0.95});
@@ -1904,6 +2018,7 @@ export function animateEntity(ent, dt, moving) {
   const jaw=(0.5+0.5*Math.sin(u.phase*0.83))*u.expression;
   const arrival=Math.exp(-u.expressionAge*1.7);
   const blink=Math.pow(Math.max(0,Math.sin(u.expressionAge*1.9)),24);
+  if(u.face.visible){
   const vertices=u.face.geometry.attributes.position;
   for(let i=0;i<vertices.count;i++){
     const x=u.faceBase[i*3],y=u.faceBase[i*3+1],z=u.faceBase[i*3+2];
@@ -1914,6 +2029,7 @@ export function animateEntity(ent, dt, moving) {
       y-lips*jaw*0.017-eyes*(y-0.045)*blink*0.65-brow*(u.expression+arrival)*0.006,z+lips*jaw*0.005);
   }
   vertices.needsUpdate=true;u.face.geometry.computeVertexNormals();
+  }
   const s = Math.sin(u.phase), breathe = 1 + Math.sin(u.phase * 0.53) * 0.012;
 
   // 全身の立体部品を呼吸させ、写真面の拡縮に頼らず生体らしい微動を作る。
@@ -1925,7 +2041,7 @@ export function animateEntity(ent, dt, moving) {
     clothPos.setXYZ(i,x+Math.sin(u.phase-1.5*y)*weight*u.motion*.013,y,z+Math.sin(u.phase+Math.atan2(x,z)*2-y)*weight*(.004+u.motion*.012));}
   clothPos.needsUpdate=true;u.body.geometry.computeVertexNormals();
   u.hemT += dt * (moving ? 2.4 : 0.9);
-  animateHem(u.hem, u.hemT, moving ? 1 : 0.18);
+  if(u.hem.visible)animateHem(u.hem, u.hemT, moving ? 1 : 0.18);
 
   // 体勢ごとの基準角へ小さな関節運動だけを足し、走査ごとに姿勢が初期化されないようにする。
   const armLean = u.pose === "crawl" ? -1.15 : u.pose === "kneel" ? -0.72 : u.pose === "crouch" ? -0.55 : u.pose === "lean" ? -0.3 : 0;
@@ -1951,7 +2067,7 @@ export function animateEntity(ent, dt, moving) {
   u.headPivot.rotation.x+=(headTarget-u.headPivot.rotation.x)*ease;
   // 口と髪を別々に動かすことで、近距離でも模型全体が一塊に揺れる印象を避ける。
   u.mouth.scale.y = 0.62 + Math.max(0, Math.sin(u.phase * 0.43)) * 0.1;
-  u.hairStrands.forEach((strand, i) => {
+  if(u.veil.visible)u.hairStrands.forEach((strand, i) => {
     strand.rotation.z = -u.headPivot.rotation.z * 0.22 + Math.sin(u.phase * 0.62 + i * 0.8) * (moving ? 0.035 : 0.014);
     strand.rotation.x = Math.sin(u.phase * 0.48 + i) * 0.025;
   });

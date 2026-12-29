@@ -45,7 +45,10 @@ export class MirrorFigures {
       const ghostVisible=f.mesh.material.opacity>.25;
       if(f.surface.ghostVisible!==ghostVisible)f.surface.last=-Infinity;
       const now=performance.now();
-      if(now-f.surface.last>(distance>3?300:150)){if(reflectRoom(f.surface,f.mirror,world,camera,this.renderer,ghostVisible?this.ghost:this.worldPlayer,player)){f.surface.last=now;f.surface.ghostVisible=ghostVisible;}}
+      const moving=!f.surface.eye||f.surface.eye.distanceToSquared(camera.position)>.0001||
+        f.surface.direction.dot(direction)<.9999;
+      if(now-f.surface.last>(moving?(distance>3?140:75):(ghostVisible?150:350))){if(reflectRoom(f.surface,f.mirror,world,camera,this.renderer,ghostVisible?this.ghost:this.worldPlayer,player)){f.surface.last=now;f.surface.ghostVisible=ghostVisible;
+        f.surface.eye=camera.position.clone();f.surface.direction=direction;}}
       return;
     }
     const angle=f.mesh.rotation.y, dx=player.pos.x-f.x,dz=player.pos.z-f.z;

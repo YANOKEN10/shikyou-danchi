@@ -52,12 +52,32 @@ function soft(g,w,h,d,mat,x,y,z){
 }
 export function styleWalls(C){
  const {x0,x1,z1,zMid,H,mats:m}=C,depth=zMid-z1;
+ const first=C.g.children.length;
  const y=m.style==='japanese'?1.9:.83;
  for(const x of [x0+.025,x1-.025]){part(C.g,.05,.055,depth,m.trim,x,y,(zMid+z1)/2);part(C.g,.07,.085,depth,m.trim,x,H-.06,(zMid+z1)/2);}
  // Keep the existing window unobstructed; horizontal trim runs below its sill.
  part(C.g,x1-x0,.055,.045,m.trim,(x0+x1)/2,.82,z1+.025);
  for(const x of [x0+.045,x1-.045])part(C.g,.09,H,.09,m.trim,x,H/2,z1+.04);
- if(m.style==='western')for(const x of [x0+.033,x1-.033])for(let z=z1+.45;z<zMid-.35;z+=.78){part(C.g,.025,.50,.022,m.trim,x,.43,z);part(C.g,.025,.022,.60,m.trim,x,.18,z+.30);part(C.g,.025,.022,.60,m.trim,x,.68,z+.30);}
+ if(m.style==='western')for(const x of [x0+.033,x1-.033])for(let z=z1+.45;z<zMid-.69;z+=.78){for(const edge of [z,z+.6])part(C.g,.025,.50,.022,m.trim,x,.43,edge);part(C.g,.025,.022,.60,m.trim,x,.18,z+.30);part(C.g,.025,.022,.60,m.trim,x,.68,z+.30);}
+ // Static mouldings share one material. Bake their box transforms into one draw.
+ const pieces=C.g.children.slice(first);
+ const xyz=[],normals=[],uv=[],ids=[];
+ for(const piece of pieces){
+   const geo=piece.geometry,base=xyz.length/3;
+   geo.translate(piece.position.x,piece.position.y,piece.position.z);
+   xyz.push(...geo.attributes.position.array);
+   normals.push(...geo.attributes.normal.array);
+   uv.push(...geo.attributes.uv.array);
+   for(const i of geo.index.array)ids.push(base+i);
+   C.g.remove(piece);
+   geo.dispose();
+ }
+ const trim=new THREE.BufferGeometry();
+ trim.setAttribute('position',new THREE.Float32BufferAttribute(xyz,3));
+ trim.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));
+ trim.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+ trim.setIndex(ids);
+ C.g.add(new THREE.Mesh(trim,m.trim));
 }
 export function sofa(g,w,d,m){
  g.name='sofa';part(g,w,.14,d,m.darkwood,0,.20,0);
@@ -70,10 +90,12 @@ export function styledTable(C,x,z){
  const g=new THREE.Group();g.position.set(x,0,z);C.g.add(g);g.name=C.mats.style==='japanese'?'kotatsu':'coffee-table';
  const m=C.mats,jp=m.style==='japanese',h=.36;
  for(const xx of [-.35,.35])for(const zz of [-.29,.29])part(g,.06,h-.026,.06,m.darkwood,xx,(h-.026)/2,zz);
- if(jp){const geo=new THREE.PlaneGeometry(1.02,1.02,22,22);geo.rotateX(-Math.PI/2);const a=geo.attributes.position;for(let i=0;i<a.count;i++){const xx=a.getX(i),zz=a.getZ(i),edge=Math.max(Math.abs(xx)/.42,Math.abs(zz)/.35),t=Math.max(0,Math.min(1,(edge-1)/.45));a.setY(i,.31-t*.26+.012*Math.sin(xx*37+zz*17)*t);}geo.computeVertexNormals();g.add(new THREE.Mesh(geo,m.cloth));}
+ if(jp){const geo=new THREE.PlaneGeometry(1.04,1.02,22,22);geo.rotateX(-Math.PI/2);const a=geo.attributes.position;for(let i=0;i<a.count;i++){const xx=a.getX(i),zz=a.getZ(i),t=Math.min(1,Math.max(0,(Math.abs(xx)-.42)/.1,(Math.abs(zz)-.35)/.16));a.setY(i,.326-t*.285+.014*Math.sin(xx*37+zz*17)*t);}geo.computeVertexNormals();g.add(new THREE.Mesh(geo,m.cloth));}
  part(g,.91,.055,.78,m.wood,0,h,0);
  if(!jp){const cloth=new THREE.Mesh(new THREE.PlaneGeometry(.85,.72),m.flowerCloth);cloth.rotation.x=-Math.PI/2;cloth.position.y=h+.029;g.add(cloth);}
- const cup=new THREE.Mesh(new THREE.CylinderGeometry(.038,.03,.07,16),m.porcelain);cup.position.set(.27,h+.064,-.20);g.add(cup);const tea=new THREE.Mesh(new THREE.CircleGeometry(.031,16),m.darkwood);tea.rotation.x=-Math.PI/2;tea.position.set(.27,h+.10,-.20);g.add(tea);
+ const cup=new THREE.Mesh(new THREE.CylinderGeometry(.038,.03,.07,16,1,true),m.porcelain);cup.position.set(.27,h+.064,-.20);g.add(cup);const tea=new THREE.Mesh(new THREE.CircleGeometry(.036,16),new THREE.MeshLambertMaterial({color:0x422313}));tea.rotation.x=-Math.PI/2;tea.position.set(.27,h+.094,-.20);g.add(tea);
+ const rim=new THREE.Mesh(new THREE.TorusGeometry(.036,.0025,6,20),m.porcelain);
+ rim.rotation.x=Math.PI/2;rim.position.set(.27,h+.099,-.20);g.add(rim);
  // Retain the original table's collision footprint and clear passage around it.
  C.blk(x-.52,z-.52,x+.52,z+.52);
  if(jp){for(const side of [-1,1]){const cx=x+side*.87,cz=z;const a=cx-.25,b=cx+.25,c=cz-.25,e=cz+.25;if(a<C.x0+.1||b>C.x1-.1||c<C.z1+.1||e>C.zMid-.1)continue;if(C.col.list.some(o=>a<o.x1&&b>o.x0&&c<o.z1&&e>o.z0))continue;const cushion=soft(C.g,.47,.085,.47,m.cushionCover,cx,.047,cz);cushion.rotation.y=side*.13;}}

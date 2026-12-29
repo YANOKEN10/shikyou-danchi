@@ -13,27 +13,28 @@ function wetLocks(){
  const pos=[],colors=[],idx=[],sway=[],drift=[],V=THREE.Vector3;
  for(let i=0;i<284;i++){
   const fine=i>=124,side=i%2?1:-1;
-  const a=.49+2.68*(i%124)/123+(rnd()-.5)*.11;
+  // Sweep the main locks behind the cheek; keep a few fine strands near the temples.
+  const a=(fine&&i%7===0?.83:1.28)+1.87*(i%124)/123+(rnd()-.5)*.1;
   const fringe=i>=264;
-  const theta=fringe?.09+rnd()*.51:a;
+  const theta=fringe?.25+rnd()*.50:a;
   const x=side*Math.sin(theta),z=Math.cos(theta);
   const r=.091+rnd()*.009, w=fine?.00035+.001*rnd():.004+rnd()*.007;
-  const end=fringe?1.45+rnd()*.17:1.07+.21*rnd()+.045*z;
+  const end=fringe?1.48+rnd()*.118:1.04+.21*rnd()+.055*z+.035*Math.sin(a*8);
   const offset=(rnd()-.5)*.036, phase=6*rnd();
   const path=new THREE.CatmullRomCurve3([
    new V(.009*x,1.741+rnd()*.006,-.023+.013*z),
-   new V(x*.073,1.71+rnd()*.009,z*.093-.014),
+   new V(x*.073,1.71+rnd()*.009,z*.093-.014+(fringe?0:.039*Math.max(0,z+.6))),
    new V(x*r,1.634,z*(r+.01)-.014),
-   new V(x*.107+offset*.38,1.54,z*.136-.008),
-   new V(x*.13+offset,end,z*.21+.018*Math.sin(phase))]);
-  const level=.009+rnd()**3*.027,base=pos.length/3;
+   new V(x*.107+offset*.38,fringe?1.61:1.54,z*(fringe?.112:.121)-.013),
+   new V(x*.13+offset,end,z*(fringe?.124:.168)+.019*Math.sin(phase)-.018)]);
+  const level=.007+rnd()**3*.022,base=pos.length/3;
   for(let j=0;j<=18;j++){
    const t=j/18,p=path.getPoint(t),width=w*(1-t**2.3)*(.9+.11*Math.sin(phase+t*9));
    for(let k=-1;k<=1;k++){
-    const curl=.013*Math.sin(phase+t*11)*t*t;
+    const curl=(.013*Math.sin(phase+t*11)+side*.009*Math.sin(t*8))*t*t;
     const ridge=k===0?w*.28:0;
     pos.push(p.x+curl+width*z*k+x*ridge,p.y,p.z-width*x*k+ridge*z);
-    const shade=level*(k===0?1.18:.71);
+    const shade=level*(k===0?1.18:.71)*(.83+.26*Math.sin(t*19+phase*.4)+.18*t);
     colors.push(shade,shade*.84,shade*.8);
     sway.push(.032*t*t,0,.011*t*t*Math.sin(phase));
     drift.push(.012*t*t*Math.cos(phase),0,.022*t*t);
@@ -59,7 +60,10 @@ export function cc0Head(haunted=false){const group=new THREE.Group();group.name=
  const locks=haunted?wetLocks():null;if(locks)group.add(locks);
  group.userData.animate=(time,strength=0)=>{
  if(locks){locks.morphTargetInfluences[0]=Math.sin(time*.52)*(.24+strength*.6);locks.morphTargetInfluences[1]=Math.sin(time*.73)*(.18+strength*.44)}
- for(const mesh of faces){const d=mesh.morphTargetDictionary,v=mesh.morphTargetInfluences;v[d.Angry]=haunted?.55+strength*.3:0;v[d.Jaw_Lower]=haunted?.22+strength*.55:0;v[d.Mouth_Large_Opened]=haunted?strength*.4:0;v[d.Eyes_Closed_Max]=haunted?0:Math.pow(Math.max(0,Math.sin(time*.85)),40)*.9;}};
+ for(const mesh of faces){const d=mesh.morphTargetDictionary,v=mesh.morphTargetInfluences;const tension=strength*(.78+.22*Math.sin(time*1.65));
+ v[d.Angry]=haunted?.47+strength*.34+.07*Math.sin(time*.93):0;
+ v[d.Jaw_Lower]=haunted?.17+tension*.66:0;
+ v[d.Mouth_Large_Opened]=haunted?tension*.48:0;v[d.Eyes_Closed_Max]=haunted?0:Math.pow(Math.max(0,Math.sin(time*.85)),40)*.9;}};
  group.userData.animate(0,haunted?.25:0);return group;
  }).catch(e=>{group.userData.error=e.message;console.warn(e);});return group;}
 export function cc0Person(){const group=new THREE.Group();group.name='cc0-protagonist';const head=cc0Head();group.add(head);group.userData.head=head;

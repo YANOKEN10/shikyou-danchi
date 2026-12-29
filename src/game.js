@@ -445,6 +445,10 @@ export class Game {
       if(!door.built)continue;
       const atDoor=Math.abs(p.pos.x-door.dx)<.8&&p.pos.z<.18;
       door.interior.visible=door===rec||atDoor||(!rec&&(door.open||Math.abs(door.pivot.rotation.y)>.001));
+      if(door.interior.visible)for(const wet of door.interior.wetDoors||[]){
+        const inside=p.pos.x<wet.pivot.position.x && Math.abs(p.pos.z-wet.pivot.position.z-wet.width/2)<.89;
+        wet.fixtures.visible=inside||wet.open||Math.abs(wet.pivot.rotation.y-wet.shut)>.001;
+      }
     }
     p.inUnit = Boolean(rec);
     this.roomVisibility.intensity += ((rec ? 1.55 : 0) - this.roomVisibility.intensity) * Math.min(1, dt * 5);
